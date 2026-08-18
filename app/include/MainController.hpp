@@ -10,6 +10,14 @@ class MainController : public engine::core::Controller {
 
     bool loop() override;
 
+    void draw() override;
+
+    void begin_draw() override;
+
+    void end_draw() override;
+
+    void draw_house();
+
 public:
     std::string_view name() const override;
 };
