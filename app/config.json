@@ -1,6 +1,12 @@
 {
   "resources": {
     "models": {
+      "house": {
+        "path": "house/house.obj"
+      },
+      "lantern": {
+        "path": "lantern/lantern.obj"
+      }
     }
   },
   "window": {
