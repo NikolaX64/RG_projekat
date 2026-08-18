@@ -1,7 +1,7 @@
 #ifndef MATF_RG_PROJECT_MYAPP_HPP
 #define MATF_RG_PROJECT_MYAPP_HPP
 
-#include <engine/core/Engine.hpp>
+#include <engine/core/App.hpp>
 
 namespace app {
 
