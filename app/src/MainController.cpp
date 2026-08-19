@@ -62,13 +62,41 @@ void MainController::draw_house() {
     shader->use();
 
     glm::mat4 model = glm::mat4(1.0f);
-    model = glm::translate(model, glm::vec3(0.0f, 0.0f, -5.0f));
-    model = glm::scale(model, glm::vec3(0.3f));
+    model = glm::translate(model, glm::vec3(10.0f, 3.01f, -15.0f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    model = glm::rotate(model, glm::radians(15.0f), glm::vec3(0.0f, 1.0f, 0.0f));
 
     shader->set_mat4("projection", graphics->projection_matrix());
     shader->set_mat4("view", graphics->camera()->view_matrix());
     shader->set_mat4("model", model);
+    house->draw(shader);
 
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(10.0f, 3.01f, 0.0f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    model = glm::rotate(model, glm::radians(-10.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader->set_mat4("model", model);
+    house->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(9.0f, 3.01f, 15.0f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    //model = glm::rotate(model, glm::radians(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader->set_mat4("model", model);
+    house->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-10.0f, 3.01f, -7.5f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    model = glm::rotate(model, glm::radians(170.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader->set_mat4("model", model);
+    house->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-9.0f, 3.01f, 7.5f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    model = glm::rotate(model, glm::radians(192.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader->set_mat4("model", model);
     house->draw(shader);
 }
 
