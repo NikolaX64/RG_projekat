@@ -3,8 +3,13 @@
 #include <engine/graphics/OpenGL.hpp>
 #include <engine/platform/PlatformController.hpp>
 #include <engine/resources/ResourcesController.hpp>
+#include <glad/glad.h>
 
 namespace app {
+
+unsigned int g_terrainVAO = 0;
+unsigned int g_terrainVBO = 0;
+unsigned int g_terrainEBO = 0;
 
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
@@ -32,7 +37,10 @@ bool MainController::loop() {
     return true;
 }
 
-void MainController::draw() { draw_house(); }
+void MainController::draw() {
+    draw_house();
+    draw_terrain();
+}
 
 void MainController::begin_draw() { engine::graphics::OpenGL::clear_buffers(); }
 
@@ -62,6 +70,74 @@ void MainController::draw_house() {
     shader->set_mat4("model", model);
 
     house->draw(shader);
+}
+
+void MainController::draw_terrain() {
+    if (g_terrainVAO == 0) {
+        float terrain_size = 25.0f;
+        float texture_repeat = 10.0f;
+
+        float vertices[] = {
+                //position                        //normal            //texture
+                -terrain_size, 0.0f, -terrain_size, 0.0f, 1.0f, 0.0f, 0.0f, texture_repeat,
+                -terrain_size, 0.0f, terrain_size, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
+                terrain_size, 0.0f, terrain_size, 0.0f, 1.0f, 0.0f, texture_repeat, 0.0f,
+                terrain_size, 0.0f, -terrain_size, 0.0f, 1.0f, 0.0f, texture_repeat, texture_repeat
+        };
+
+        unsigned int indices[] = {
+                0, 1, 2,
+                0, 2, 3
+        };
+
+        glGenVertexArrays(1, &g_terrainVAO);
+        glGenBuffers(1, &g_terrainVBO);
+        glGenBuffers(1, &g_terrainEBO);
+
+        glBindVertexArray(g_terrainVAO);
+
+        glBindBuffer(GL_ARRAY_BUFFER, g_terrainVBO);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g_terrainEBO);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), reinterpret_cast<void *>(0));
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), reinterpret_cast<void *>(3 * sizeof(float)));
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), reinterpret_cast<void *>(6 * sizeof(float)));
+    }
+
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+
+    engine::resources::Shader *shader = resources->shader("terrain");
+    shader->use();
+
+    shader->set_mat4("projection", graphics->projection_matrix());
+    shader->set_mat4("view", graphics->camera()->view_matrix());
+    shader->set_mat4("model", glm::mat4(1.0f));
+
+    glActiveTexture(GL_TEXTURE0);
+    auto grass_texture = resources->texture("grass");
+    glBindTexture(GL_TEXTURE_2D, grass_texture->id());
+
+    glActiveTexture(GL_TEXTURE1);
+    auto cobblestone_texture = resources->texture("cobblestone");
+    glBindTexture(GL_TEXTURE_2D, cobblestone_texture->id());
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+    shader->set_int("texture_grass", 0);
+    shader->set_int("texture_cobblestone", 1);
+
+    glBindVertexArray(g_terrainVAO);
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
+
+    glBindVertexArray(0);
 }
 
 void MainController::update_camera() {

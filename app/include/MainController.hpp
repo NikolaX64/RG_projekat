@@ -20,6 +20,8 @@ class MainController : public engine::core::Controller {
 
     void draw_house();
 
+    void draw_terrain();
+
     void update_camera();
 
 public:
