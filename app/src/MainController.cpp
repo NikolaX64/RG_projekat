@@ -38,7 +38,8 @@ bool MainController::loop() {
 }
 
 void MainController::draw() {
-    draw_house();
+    draw_lampposts();
+    draw_houses();
     draw_terrain();
 }
 
@@ -51,7 +52,68 @@ void MainController::end_draw() {
 
 void MainController::update() { update_camera(); }
 
-void MainController::draw_house() {
+void MainController::draw_lampposts() {
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+
+    engine::resources::Model *lamppost = resources->model("lamppost");
+
+    engine::resources::Shader *shader = resources->shader("basic");
+    shader->use();
+
+    // lampe sa jedne strane
+    glm::mat4 model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(4.0f, 0.0f, -20.0f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("projection", graphics->projection_matrix());
+    shader->set_mat4("view", graphics->camera()->view_matrix());
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(4.0f, 0.0f, -6.66f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(4.0f, 0.0f, 6.66f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(4.0f, 0.0f, 20.0f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    // lampe sa druge strane
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-4.0f, 0.0f, -20.0f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-4.0f, 0.0f, -6.66f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-4.0f, 0.0f, 6.66f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-4.0f, 0.0f, 20.0f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+}
+
+void MainController::draw_houses() {
     auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
 
@@ -65,7 +127,6 @@ void MainController::draw_house() {
     model = glm::translate(model, glm::vec3(10.0f, 3.01f, -15.0f));
     model = glm::scale(model, glm::vec3(0.7f));
     model = glm::rotate(model, glm::radians(15.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-
     shader->set_mat4("projection", graphics->projection_matrix());
     shader->set_mat4("view", graphics->camera()->view_matrix());
     shader->set_mat4("model", model);

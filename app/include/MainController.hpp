@@ -18,7 +18,9 @@ class MainController : public engine::core::Controller {
 
     void update() override;
 
-    void draw_house();
+    void draw_lampposts();
+
+    void draw_houses();
 
     void draw_terrain();
 

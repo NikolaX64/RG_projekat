@@ -8,6 +8,10 @@
       "lantern": {
         "path": "lantern/lantern.obj",
         "flip_uvs": false
+      },
+      "lamppost": {
+        "path": "lamppost/objLamp.obj",
+        "flip_uvs": false
       }
     }
   },

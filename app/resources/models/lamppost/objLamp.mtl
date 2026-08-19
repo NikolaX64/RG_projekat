@@ -1,0 +1,16 @@
+newmtl blinn3SG
+illum 4
+Kd 0.00 0.00 0.00
+Ka 0.00 0.00 0.00
+Tf 1.00 1.00 1.00
+map_Kd metal1.jpg
+Ni 1.00
+Ks 0.73 0.73 0.73
+newmtl blinn4SG
+illum 4
+Kd 0.00 0.00 0.00
+Ka 0.00 0.00 0.00
+Tf 0.38 0.38 0.38
+map_Kd white.jpg
+Ni 1.00
+Ks 0.31 0.31 0.31
