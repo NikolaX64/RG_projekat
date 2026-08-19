@@ -16,7 +16,11 @@ class MainController : public engine::core::Controller {
 
     void end_draw() override;
 
+    void update() override;
+
     void draw_house();
+
+    void update_camera();
 
 public:
     std::string_view name() const override;
