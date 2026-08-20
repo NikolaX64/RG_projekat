@@ -10,6 +10,8 @@ class MainController : public engine::core::Controller {
 
     bool loop() override;
 
+    void poll_events() override;
+
     void draw() override;
 
     void begin_draw() override;

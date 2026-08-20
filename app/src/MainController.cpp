@@ -11,6 +11,8 @@ unsigned int g_terrainVAO = 0;
 unsigned int g_terrainVBO = 0;
 unsigned int g_terrainEBO = 0;
 
+bool g_cursor_enabled = false;
+
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
     void on_mouse_move(engine::platform::MousePosition position) override;
@@ -26,7 +28,11 @@ void MainController::initialize() {
 
     auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
     platform->register_platform_event_observer(std::make_unique<MainPlatformEventObserver>());
-    platform->set_enable_cursor(false);
+    platform->set_enable_cursor(g_cursor_enabled);
+
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+    graphics->camera()->Position = glm::vec3(0.0f, 2.0f, 0.0f);
+    graphics->camera()->Front = glm::vec3(0.0f, 0.0f, -1.0f);
 }
 
 bool MainController::loop() {
@@ -35,6 +41,16 @@ bool MainController::loop() {
     if (platform->key(engine::platform::KeyId::KEY_ESCAPE).is_down()) { return false; }
 
     return true;
+}
+
+void MainController::poll_events() {
+    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+
+    if (platform->key(engine::platform::KeyId::KEY_F1).state() == engine::platform::Key::State::JustPressed) {
+        g_cursor_enabled = !g_cursor_enabled;
+        platform->set_enable_cursor(g_cursor_enabled);
+    }
+
 }
 
 void MainController::draw() {
