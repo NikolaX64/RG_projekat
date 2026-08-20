@@ -24,6 +24,8 @@ class MainController : public engine::core::Controller {
 
     void draw_terrain();
 
+    void draw_skybox();
+
     void update_camera();
 
 public:
