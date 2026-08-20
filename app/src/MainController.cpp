@@ -1,4 +1,5 @@
 #include <MainController.hpp>
+#include <thread>
 #include <engine/graphics/GraphicsController.hpp>
 #include <engine/graphics/OpenGL.hpp>
 #include <engine/platform/PlatformController.hpp>
@@ -12,6 +13,10 @@ unsigned int g_terrainVBO = 0;
 unsigned int g_terrainEBO = 0;
 
 bool g_cursor_enabled = false;
+bool g_is_day = true;
+bool g_change_in_progress = false;
+float g_change_timer = 0.0f;
+const float G_CHANGE_DELAY = 3.0f;
 
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
@@ -50,6 +55,12 @@ void MainController::poll_events() {
         g_cursor_enabled = !g_cursor_enabled;
         platform->set_enable_cursor(g_cursor_enabled);
     }
+    if (platform->key(engine::platform::KeyId::KEY_G).state() == engine::platform::Key::State::JustPressed) {
+        if (!g_change_in_progress) {
+            g_change_in_progress = true;
+            g_change_timer = G_CHANGE_DELAY;
+        }
+    }
 
 }
 
@@ -67,7 +78,10 @@ void MainController::end_draw() {
     platform->swap_buffers();
 }
 
-void MainController::update() { update_camera(); }
+void MainController::update() {
+    update_camera();
+    check_change_timer();
+}
 
 void MainController::draw_lampposts() {
     auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
@@ -251,7 +265,8 @@ void MainController::draw_terrain() {
 void MainController::draw_skybox() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     auto shader = engine::core::Controller::get<engine::resources::ResourcesController>()->shader("skybox");
-    auto skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night");
+    auto skybox_cube = static_cast<engine::resources::Skybox *>(nullptr);
+    if (g_is_day) { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_day"); } else { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night"); }
 
     graphics->draw_skybox(shader, skybox_cube);
 }
@@ -268,6 +283,19 @@ void MainController::update_camera() {
     if (platform->key(engine::platform::KeyId::KEY_D).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::RIGHT, 2 * dt); }
     if (platform->key(engine::platform::KeyId::KEY_SPACE).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::UP, 2 * dt); }
     if (platform->key(engine::platform::KeyId::KEY_LEFT_CONTROL).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::DOWN, 2 * dt); }
+}
+
+void MainController::check_change_timer() {
+    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+    float dt = platform->dt();
+
+    if (g_change_in_progress) {
+        g_change_timer -= dt;
+        if (g_change_timer <= 0.0f) {
+            g_is_day = !g_is_day;
+            g_change_in_progress = false;
+        }
+    }
 }
 
 std::string_view MainController::name() const { return "app::MainController"; }

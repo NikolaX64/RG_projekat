@@ -30,6 +30,8 @@ class MainController : public engine::core::Controller {
 
     void update_camera();
 
+    void check_change_timer();
+
 public:
     std::string_view name() const override;
 };
