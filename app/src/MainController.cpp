@@ -235,7 +235,8 @@ void MainController::draw_terrain() {
 void MainController::draw_skybox() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     auto shader = engine::core::Controller::get<engine::resources::ResourcesController>()->shader("skybox");
-    auto skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_day");
+    auto skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night");
+
     graphics->draw_skybox(shader, skybox_cube);
 }
 
