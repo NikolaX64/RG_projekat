@@ -4,6 +4,7 @@ Kd 0.00 0.00 0.00
 Ka 0.00 0.00 0.00
 Tf 1.00 1.00 1.00
 map_Kd metal1.jpg
+map_Ks metal1_specular.jpg
 Ni 1.00
 Ks 0.73 0.73 0.73
 newmtl blinn4SG
@@ -12,5 +13,6 @@ Kd 0.00 0.00 0.00
 Ka 0.00 0.00 0.00
 Tf 0.38 0.38 0.38
 map_Kd white.jpg
+map_Ks white_specular.jpg
 Ni 1.00
 Ks 0.31 0.31 0.31
