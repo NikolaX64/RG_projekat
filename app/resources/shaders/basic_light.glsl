@@ -81,6 +81,15 @@ void main() {
     vec3 normal = normalize(Normal);
     vec3 view_dir = normalize(view_pos - FragPos);
 
+/*
+        Komentar urednika:
+
+        Znam da su naredbe uslova neoptimalne za izvršavanje na grafičkoj jedinici i da mogu uneti probleme u izvršavanje,
+        međutim sa pojedinim modelima (konkretno sa modelom kuće) postoji problem što su određeni vektori normale
+        definisani tako da pokazuju ka unutrašnjosti modela umesto ka njegovoj spoljašnjosti, što potpuno remeti
+        izračunavanje osvetljenja. Za potrebe ovog omanjeg projekta može se prevideti upotreba ovakve konstrukcije.
+    */
+
     if (!gl_FrontFacing) {
         normal = -normal;
     }
