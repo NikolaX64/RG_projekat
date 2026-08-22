@@ -8,14 +8,22 @@
 
 namespace app {
 
+enum class PhaseChangeState {
+    IDLE,
+    WAITING_FOR_TIME_CHANGE,
+    WAITING_FOR_LANTERNS
+};
+
 unsigned int g_terrainVAO = 0;
 unsigned int g_terrainVBO = 0;
 unsigned int g_terrainEBO = 0;
 
 bool g_cursor_enabled = false;
+
+PhaseChangeState g_phase_change_state = PhaseChangeState::IDLE;
 bool g_is_day = true;
-bool g_change_in_progress = false;
-float g_change_timer = 0.0f;
+bool g_lanterns_on = false;
+float g_transition_timer = 0.0f;
 const float G_CHANGE_DELAY = 3.0f;
 
 glm::vec3 g_lantern_light_positions[8] = {
@@ -67,9 +75,9 @@ void MainController::poll_events() {
         platform->set_enable_cursor(g_cursor_enabled);
     }
     if (platform->key(engine::platform::KeyId::KEY_G).state() == engine::platform::Key::State::JustPressed) {
-        if (!g_change_in_progress) {
-            g_change_in_progress = true;
-            g_change_timer = G_CHANGE_DELAY;
+        if (g_phase_change_state == PhaseChangeState::IDLE) {
+            g_phase_change_state = PhaseChangeState::WAITING_FOR_TIME_CHANGE;
+            g_transition_timer = G_CHANGE_DELAY;
         }
     }
 
@@ -91,7 +99,7 @@ void MainController::end_draw() {
 
 void MainController::update() {
     update_camera();
-    check_change_timer();
+    handle_transition();
 }
 
 void MainController::draw_lampposts() {
@@ -108,15 +116,15 @@ void MainController::draw_lampposts() {
 
     if (g_is_day) {
         shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
-        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -0.2f));
+        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -5.0f));
         shader->set_float("dir_ambient_intensity", 0.25f);
-        shader->set_float("lantern_intensity", 0.0f);
     } else {
-        shader->set_vec3("dir_light_color", glm::vec3(0.78f, 0.84f, 1.0f));
-        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.2f));
+        shader->set_vec3("dir_light_color", glm::vec3(0.39f, 0.42f, 0.5f));
+        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.8f));
         shader->set_float("dir_ambient_intensity", 0.05f);
-        shader->set_float("lantern_intensity", 1.0f);
     }
+
+    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else { shader->set_float("lantern_intensity", 1.0f); }
 
     // lampe sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
@@ -184,15 +192,15 @@ void MainController::draw_houses() {
 
     if (g_is_day) {
         shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
-        shader->set_vec3("dir_light_direction", glm::vec3(0.0f, -1.2f, -0.8f));
+        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -5.0f));
         shader->set_float("dir_ambient_intensity", 0.25f);
-        shader->set_float("lantern_intensity", 0.0f);
     } else {
-        shader->set_vec3("dir_light_color", glm::vec3(0.78f, 0.84f, 1.0f));
-        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.2f));
+        shader->set_vec3("dir_light_color", glm::vec3(0.39f, 0.42f, 0.5f));
+        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.8f));
         shader->set_float("dir_ambient_intensity", 0.05f);
-        shader->set_float("lantern_intensity", 1.0f);
     }
+
+    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else { shader->set_float("lantern_intensity", 1.0f); }
 
     // kuce sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
@@ -275,8 +283,23 @@ void MainController::draw_terrain() {
     auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
 
-    engine::resources::Shader *shader = resources->shader("terrain");
+    engine::resources::Shader *shader = resources->shader("terrain_light");
     shader->use();
+
+    shader->set_vec3("view_pos", graphics->camera()->Position);
+    for (int i = 0; i < 8; i++) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", g_lantern_light_positions[i]); }
+
+    if (g_is_day) {
+        shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
+        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -5.0f));
+        shader->set_float("dir_ambient_intensity", 0.35f);
+    } else {
+        shader->set_vec3("dir_light_color", glm::vec3(0.39f, 0.42f, 0.5f));
+        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.8f));
+        shader->set_float("dir_ambient_intensity", 0.05f);
+    }
+
+    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else { shader->set_float("lantern_intensity", 1.0f); }
 
     shader->set_mat4("projection", graphics->projection_matrix());
     shader->set_mat4("view", graphics->camera()->view_matrix());
@@ -287,14 +310,24 @@ void MainController::draw_terrain() {
     glBindTexture(GL_TEXTURE_2D, grass_texture->id());
 
     glActiveTexture(GL_TEXTURE1);
+    auto grass_specular_texture = resources->texture("grass_specular");
+    glBindTexture(GL_TEXTURE_2D, grass_specular_texture->id());
+
+    glActiveTexture(GL_TEXTURE2);
     auto cobblestone_texture = resources->texture("cobblestone");
     glBindTexture(GL_TEXTURE_2D, cobblestone_texture->id());
+
+    glActiveTexture(GL_TEXTURE3);
+    auto cobblestone_specular_texture = resources->texture("cobblestone_specular");
+    glBindTexture(GL_TEXTURE_2D, cobblestone_specular_texture->id());
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
     shader->set_int("texture_grass", 0);
-    shader->set_int("texture_cobblestone", 1);
+    shader->set_int("texture_grass_specular", 1);
+    shader->set_int("texture_cobblestone", 2);
+    shader->set_int("texture_cobblestone_specular", 3);
 
     glBindVertexArray(g_terrainVAO);
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
@@ -325,15 +358,22 @@ void MainController::update_camera() {
     if (platform->key(engine::platform::KeyId::KEY_LEFT_CONTROL).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::DOWN, 2 * dt); }
 }
 
-void MainController::check_change_timer() {
-    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
-    float dt = platform->dt();
+void MainController::handle_transition() {
+    if (g_phase_change_state != PhaseChangeState::IDLE) {
+        auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+        float dt = platform->dt();
 
-    if (g_change_in_progress) {
-        g_change_timer -= dt;
-        if (g_change_timer <= 0.0f) {
-            g_is_day = !g_is_day;
-            g_change_in_progress = false;
+        g_transition_timer -= dt;
+
+        if (g_transition_timer <= 0.0f) {
+            if (g_phase_change_state == PhaseChangeState::WAITING_FOR_TIME_CHANGE) {
+                g_is_day = !g_is_day;
+                g_phase_change_state = PhaseChangeState::WAITING_FOR_LANTERNS;
+                g_transition_timer = G_CHANGE_DELAY;
+            } else if (g_phase_change_state == PhaseChangeState::WAITING_FOR_LANTERNS) {
+                g_lanterns_on = !g_lanterns_on;
+                g_phase_change_state = PhaseChangeState::IDLE;
+            }
         }
     }
 }
