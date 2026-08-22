@@ -18,6 +18,17 @@ bool g_change_in_progress = false;
 float g_change_timer = 0.0f;
 const float G_CHANGE_DELAY = 3.0f;
 
+glm::vec3 g_lantern_light_positions[8] = {
+        glm::vec3(4.0f, 6.0f, -20.0f),
+        glm::vec3(4.0f, 6.0f, -6.66f),
+        glm::vec3(4.0f, 6.0f, 6.66f),
+        glm::vec3(4.0f, 6.0f, 20.0f),
+        glm::vec3(-4.0f, 6.0f, -20.0f),
+        glm::vec3(-4.0f, 6.0f, -6.66f),
+        glm::vec3(-4.0f, 6.0f, 6.66f),
+        glm::vec3(-4.0f, 6.0f, 20.0f),
+};
+
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
     void on_mouse_move(engine::platform::MousePosition position) override;
@@ -89,8 +100,23 @@ void MainController::draw_lampposts() {
 
     engine::resources::Model *lamppost = resources->model("lamppost");
 
-    engine::resources::Shader *shader = resources->shader("basic");
+    engine::resources::Shader *shader = resources->shader("basic_light");
     shader->use();
+
+    shader->set_vec3("view_pos", graphics->camera()->Position);
+    for (int i = 0; i < 8; i++) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", g_lantern_light_positions[i]); }
+
+    if (g_is_day) {
+        shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
+        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -0.2f));
+        shader->set_float("dir_ambient_intensity", 0.25f);
+        shader->set_float("lantern_intensity", 0.0f);
+    } else {
+        shader->set_vec3("dir_light_color", glm::vec3(0.78f, 0.84f, 1.0f));
+        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.2f));
+        shader->set_float("dir_ambient_intensity", 0.05f);
+        shader->set_float("lantern_intensity", 1.0f);
+    }
 
     // lampe sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
@@ -150,9 +176,23 @@ void MainController::draw_houses() {
 
     engine::resources::Model *house = resources->model("house");
 
-    engine::resources::Shader *shader = resources->shader("basic");
-
+    engine::resources::Shader *shader = resources->shader("basic_light");
     shader->use();
+
+    shader->set_vec3("view_pos", graphics->camera()->Position);
+    for (int i = 0; i < 8; i++) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", g_lantern_light_positions[i]); }
+
+    if (g_is_day) {
+        shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
+        shader->set_vec3("dir_light_direction", glm::vec3(0.0f, -1.2f, -0.8f));
+        shader->set_float("dir_ambient_intensity", 0.25f);
+        shader->set_float("lantern_intensity", 0.0f);
+    } else {
+        shader->set_vec3("dir_light_color", glm::vec3(0.78f, 0.84f, 1.0f));
+        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.2f));
+        shader->set_float("dir_ambient_intensity", 0.05f);
+        shader->set_float("lantern_intensity", 1.0f);
+    }
 
     // kuce sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
