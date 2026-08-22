@@ -41,6 +41,7 @@ uniform vec3 dir_light_direction;
 uniform float dir_ambient_intensity;
 
 uniform vec3 lantern_positions[8];
+uniform vec3 lantern_light_color;
 uniform float lantern_intensity; //zamišljeno da bude ili 0 ili 1, ništa drugo
 
 vec3 calc_dir_light(vec3 normal, vec3 view_dir, vec3 diffuse_color, vec3 specular_color) {
@@ -67,7 +68,7 @@ vec3 calc_point_light(vec3 light_pos, vec3 normal, vec3 frag_pos, vec3 view_dir,
     float quadratic = 0.07f;
     float attenuation = 1.0f / (constant + linear * distance + quadratic * distance * distance);
 
-    vec3 light_color = vec3(1.0f, 0.7f, 0.3f);
+    vec3 light_color = lantern_light_color;
 
     float diff = max(dot(normal, light_dir), 0.0f);
     vec3 diffuse = diff * light_color * diffuse_color;

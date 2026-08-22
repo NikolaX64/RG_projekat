@@ -37,6 +37,17 @@ glm::vec3 g_lantern_light_positions[8] = {
         glm::vec3(-4.0f, 6.0f, 20.0f),
 };
 
+unsigned int g_lantern_light_color_selected = 0;
+
+glm::vec3 g_lantern_light_colors[6] = {
+        glm::vec3(1.0f, 0.7f, 0.3f),
+        glm::vec3(1.0f, 0.05f, 0.6f),
+        glm::vec3(0.1f, 1.0f, 0.2f),
+        glm::vec3(0.5f, 0.1f, 1.0f),
+        glm::vec3(0.0f, 0.8f, 1.0f),
+        glm::vec3(1.0f, 0.02f, 0.02f)
+};
+
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
     void on_mouse_move(engine::platform::MousePosition position) override;
@@ -80,6 +91,7 @@ void MainController::poll_events() {
             g_transition_timer = G_CHANGE_DELAY;
         }
     }
+    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) { g_lantern_light_color_selected = (g_lantern_light_color_selected + 1) % 6; }
 
 }
 
@@ -124,7 +136,10 @@ void MainController::draw_lampposts() {
         shader->set_float("dir_ambient_intensity", 0.05f);
     }
 
-    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else { shader->set_float("lantern_intensity", 1.0f); }
+    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
+        shader->set_float("lantern_intensity", 1.0f);
+        shader->set_vec3("lantern_light_color", g_lantern_light_colors[g_lantern_light_color_selected]);
+    }
 
     // lampe sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
@@ -200,7 +215,10 @@ void MainController::draw_houses() {
         shader->set_float("dir_ambient_intensity", 0.05f);
     }
 
-    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else { shader->set_float("lantern_intensity", 1.0f); }
+    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
+        shader->set_float("lantern_intensity", 1.0f);
+        shader->set_vec3("lantern_light_color", g_lantern_light_colors[g_lantern_light_color_selected]);
+    }
 
     // kuce sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
@@ -299,7 +317,10 @@ void MainController::draw_terrain() {
         shader->set_float("dir_ambient_intensity", 0.05f);
     }
 
-    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else { shader->set_float("lantern_intensity", 1.0f); }
+    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
+        shader->set_float("lantern_intensity", 1.0f);
+        shader->set_vec3("lantern_light_color", g_lantern_light_colors[g_lantern_light_color_selected]);
+    }
 
     shader->set_mat4("projection", graphics->projection_matrix());
     shader->set_mat4("view", graphics->camera()->view_matrix());
