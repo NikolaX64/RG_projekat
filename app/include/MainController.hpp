@@ -2,10 +2,17 @@
 #define MATF_RG_PROJECT_MAINCONTROLLER_HPP
 
 #include <engine/core/Controller.hpp>
+#include <engine/graphics/PostProcessor.hpp>
 
 namespace app {
 
 class MainController : public engine::core::Controller {
+public:
+    std::string_view name() const override;
+
+private:
+    std::unique_ptr<engine::graphics::PostProcessor> m_post_processor{nullptr};
+
     void initialize() override;
 
     bool loop() override;
@@ -32,8 +39,9 @@ class MainController : public engine::core::Controller {
 
     void handle_transition();
 
-public:
-    std::string_view name() const override;
+    void draw_regular();
+
+    void draw_post_processed();
 };
 
 }

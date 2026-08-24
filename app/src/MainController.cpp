@@ -4,6 +4,7 @@
 #include <engine/graphics/OpenGL.hpp>
 #include <engine/platform/PlatformController.hpp>
 #include <engine/resources/ResourcesController.hpp>
+#include <engine/util/Configuration.hpp>
 #include <glad/glad.h>
 
 namespace app {
@@ -14,11 +15,15 @@ enum class PhaseChangeState {
     WAITING_FOR_LANTERNS
 };
 
+int g_window_width = 0;
+int g_window_height = 0;
+
 unsigned int g_terrainVAO = 0;
 unsigned int g_terrainVBO = 0;
 unsigned int g_terrainEBO = 0;
 
 bool g_cursor_enabled = false;
+bool g_post_processing_enabled = false;
 
 PhaseChangeState g_phase_change_state = PhaseChangeState::IDLE;
 bool g_is_day = true;
@@ -51,11 +56,20 @@ glm::vec3 g_lantern_light_colors[6] = {
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
     void on_mouse_move(engine::platform::MousePosition position) override;
+
+    void on_window_resize(int width, int height) override;
 };
 
 void MainPlatformEventObserver::on_mouse_move(engine::platform::MousePosition position) {
     auto camera = engine::core::Controller::get<engine::graphics::GraphicsController>()->camera();
     camera->rotate_camera(position.dx, position.dy);
+}
+
+void MainPlatformEventObserver::on_window_resize(int width, int height) {
+    auto config = engine::util::Configuration::config();
+
+    g_window_width = config["window"]["width"].get<int>();
+    g_window_height = config["window"]["height"].get<int>();
 }
 
 void MainController::initialize() {
@@ -68,6 +82,15 @@ void MainController::initialize() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     graphics->camera()->Position = glm::vec3(0.0f, 2.0f, 0.0f);
     graphics->camera()->Front = glm::vec3(0.0f, 0.0f, -1.0f);
+
+    // inicijalizacija post-procesora
+
+    auto config = engine::util::Configuration::config();
+    g_window_width = config["window"]["width"].get<int>();
+    g_window_height = config["window"]["height"].get<int>();
+
+    m_post_processor = std::make_unique<engine::graphics::PostProcessor>(g_window_width, g_window_height);
+
 }
 
 bool MainController::loop() {
@@ -92,15 +115,11 @@ void MainController::poll_events() {
         }
     }
     if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) { g_lantern_light_color_selected = (g_lantern_light_color_selected + 1) % 6; }
+    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) { g_post_processing_enabled = !g_post_processing_enabled; }
 
 }
 
-void MainController::draw() {
-    draw_lampposts();
-    draw_houses();
-    draw_terrain();
-    draw_skybox();
-}
+void MainController::draw() { if (g_post_processing_enabled) { draw_post_processed(); } else { draw_regular(); } }
 
 void MainController::begin_draw() { engine::graphics::OpenGL::clear_buffers(); }
 
@@ -112,6 +131,8 @@ void MainController::end_draw() {
 void MainController::update() {
     update_camera();
     handle_transition();
+
+    if (m_post_processor) { m_post_processor->resize(g_window_width, g_window_height); }
 }
 
 void MainController::draw_lampposts() {
@@ -401,4 +422,28 @@ void MainController::handle_transition() {
 
 std::string_view MainController::name() const { return "app::MainController"; }
 
+void MainController::draw_regular() {
+    glViewport(0, 0, g_window_width, g_window_height);
+
+    draw_lampposts();
+    draw_houses();
+    draw_terrain();
+    draw_skybox();
+}
+
+void MainController::draw_post_processed() {
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    engine::resources::Shader *post_processing_shader = resources->shader("post_processing");
+
+    m_post_processor->bind_framebuffer();
+    draw_lampposts();
+    draw_houses();
+    draw_terrain();
+    draw_skybox();
+    m_post_processor->unbind_framebuffer();
+
+    glViewport(0, 0, g_window_width, g_window_height);
+
+    m_post_processor->draw_post_processed(post_processing_shader);
+}
 }
