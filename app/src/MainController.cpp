@@ -66,10 +66,10 @@ void MainPlatformEventObserver::on_mouse_move(engine::platform::MousePosition po
 }
 
 void MainPlatformEventObserver::on_window_resize(int width, int height) {
-    auto config = engine::util::Configuration::config();
+    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
 
-    g_window_width = config["window"]["width"].get<int>();
-    g_window_height = config["window"]["height"].get<int>();
+    g_window_width = platform->window()->width();
+    g_window_height = platform->window()->height();
 }
 
 void MainController::initialize() {
@@ -82,8 +82,6 @@ void MainController::initialize() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     graphics->camera()->Position = glm::vec3(0.0f, 2.0f, 0.0f);
     graphics->camera()->Front = glm::vec3(0.0f, 0.0f, -1.0f);
-
-    // inicijalizacija post-procesora
 
     auto config = engine::util::Configuration::config();
     g_window_width = config["window"]["width"].get<int>();
@@ -423,8 +421,6 @@ void MainController::handle_transition() {
 std::string_view MainController::name() const { return "app::MainController"; }
 
 void MainController::draw_regular() {
-    glViewport(0, 0, g_window_width, g_window_height);
-
     draw_lampposts();
     draw_houses();
     draw_terrain();
@@ -436,13 +432,8 @@ void MainController::draw_post_processed() {
     engine::resources::Shader *post_processing_shader = resources->shader("post_processing");
 
     m_post_processor->bind_framebuffer();
-    draw_lampposts();
-    draw_houses();
-    draw_terrain();
-    draw_skybox();
+    draw_regular();
     m_post_processor->unbind_framebuffer();
-
-    glViewport(0, 0, g_window_width, g_window_height);
 
     m_post_processor->draw_post_processed(post_processing_shader);
 }

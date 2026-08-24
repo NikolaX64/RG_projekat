@@ -1,7 +1,6 @@
 #include <engine/graphics/PostProcessor.hpp>
 #include <engine/util/Errors.hpp>
 #include <glad/glad.h>
-#include <iostream>
 
 engine::graphics::PostProcessor::PostProcessor(const int width, const int height) {
     m_width = width;
@@ -23,7 +22,7 @@ void engine::graphics::PostProcessor::bind_framebuffer() {
     glBindFramebuffer(GL_FRAMEBUFFER, m_FBO);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glViewport(0, 0, m_width, m_height);
+    //glViewport(0, 0, m_width, m_height);
     glEnable(GL_DEPTH_TEST);
 }
 
