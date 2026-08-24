@@ -13,9 +13,10 @@ fenjerima kada padne mrak.}
 {SPACE} -> {Kretanje gore.}
 {L_CTRL} -> {Kretanje dole.}
 {F1} -> {Kontrola vidljivosti pokazivača miša u aplikaciji.}  
-{ESC} -> {Izlaz iz aplikacije}
+{ESC} -> {Izlaz iz aplikacije.}
 {G} -> {Promena scene.}
 {X} -> {Promena boje fenjera.}
+{V} -> {Kontrola post-procesiranja.}
 
 ## Features
 
@@ -28,7 +29,7 @@ AFTER_3_SECONDS---Triggers---> {Promena stanja fenjera (noću se pale, danju se 
 
 ### Group A:
 
-[ ] Frame-buffers with post-processing   
+[X] Frame-buffers with post-processing   
 [ ] Off-screen Anti-Aliasing  
 [ ] Parallax Mapping
 [ ] Bloom with the use of HDR
