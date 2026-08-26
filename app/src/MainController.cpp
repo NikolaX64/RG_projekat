@@ -53,6 +53,10 @@ glm::vec3 g_lantern_light_colors[6] = {
         glm::vec3(1.0f, 0.02f, 0.02f)
 };
 
+engine::resources::Shader *g_point_shadow = nullptr;
+engine::resources::Shader *g_point_shadow_depth = nullptr;
+engine::resources::Shader *g_point_shadow_terrain = nullptr;
+
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
     void on_mouse_move(engine::platform::MousePosition position) override;
@@ -88,6 +92,12 @@ void MainController::initialize() {
     g_window_height = config["window"]["height"].get<int>();
 
     m_post_processor = std::make_unique<engine::graphics::PostProcessor>(g_window_width, g_window_height);
+    m_point_shadow = std::make_unique<engine::graphics::PointShadow>(1024, 1.0f, 25.0f);
+
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    g_point_shadow = resources->shader("point_shadow");
+    g_point_shadow_depth = resources->shader("point_shadow_depth");
+    g_point_shadow_terrain = resources->shader("point_shadow_terrain");
 
 }
 
@@ -117,7 +127,11 @@ void MainController::poll_events() {
 
 }
 
-void MainController::draw() { if (g_post_processing_enabled) { draw_post_processed(); } else { draw_regular(); } }
+void MainController::draw() {
+    shadow_depth_pass();
+
+    if (g_post_processing_enabled) { draw_post_processed(); } else { draw_regular(); }
+}
 
 void MainController::begin_draw() { engine::graphics::OpenGL::clear_buffers(); }
 
@@ -133,13 +147,12 @@ void MainController::update() {
     if (m_post_processor) { m_post_processor->resize(g_window_width, g_window_height); }
 }
 
-void MainController::draw_lampposts() {
+void MainController::draw_lampposts(engine::resources::Shader *shader) {
     auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
 
     engine::resources::Model *lamppost = resources->model("lamppost");
 
-    engine::resources::Shader *shader = resources->shader("basic_light");
     shader->use();
 
     shader->set_vec3("view_pos", graphics->camera()->Position);
@@ -212,13 +225,12 @@ void MainController::draw_lampposts() {
     lamppost->draw(shader);
 }
 
-void MainController::draw_houses() {
+void MainController::draw_houses(engine::resources::Shader *shader) {
     auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
 
     engine::resources::Model *house = resources->model("house");
 
-    engine::resources::Shader *shader = resources->shader("basic_light");
     shader->use();
 
     shader->set_vec3("view_pos", graphics->camera()->Position);
@@ -279,7 +291,7 @@ void MainController::draw_houses() {
     house->draw(shader);
 }
 
-void MainController::draw_terrain() {
+void MainController::draw_terrain(engine::resources::Shader *shader) {
     if (g_terrainVAO == 0) {
         float terrain_size = 25.0f;
         float texture_repeat = 10.0f;
@@ -320,7 +332,6 @@ void MainController::draw_terrain() {
     auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
 
-    engine::resources::Shader *shader = resources->shader("terrain_light");
     shader->use();
 
     shader->set_vec3("view_pos", graphics->camera()->Position);
@@ -421,9 +432,24 @@ void MainController::handle_transition() {
 std::string_view MainController::name() const { return "app::MainController"; }
 
 void MainController::draw_regular() {
-    draw_lampposts();
-    draw_houses();
-    draw_terrain();
+    glViewport(0, 0, g_window_width, g_window_height);
+
+    g_point_shadow->use();
+    m_point_shadow->bind_cubemap_texture(5);
+    g_point_shadow->set_int("depth_map", 5);
+    g_point_shadow->set_float("far_plane", 25.0f);
+    g_point_shadow->set_bool("shadows", g_lanterns_on);
+    g_point_shadow->set_vec3("light_pos", g_lantern_light_positions[1]);
+
+    g_point_shadow_terrain->use();
+    g_point_shadow_terrain->set_int("depth_map", 5);
+    g_point_shadow_terrain->set_float("far_plane", 25.0f);
+    g_point_shadow_terrain->set_bool("shadows", g_lanterns_on);
+    g_point_shadow_terrain->set_vec3("light_pos", g_lantern_light_positions[1]);
+
+    draw_lampposts(g_point_shadow);
+    draw_houses(g_point_shadow);
+    draw_terrain(g_point_shadow_terrain);
     draw_skybox();
 }
 
@@ -436,5 +462,22 @@ void MainController::draw_post_processed() {
     m_post_processor->unbind_framebuffer();
 
     m_post_processor->draw_post_processed(post_processing_shader);
+}
+
+void MainController::shadow_depth_pass() {
+    if (!g_lanterns_on) { return; }
+
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+
+    glm::vec3 active_light_pos = g_lantern_light_positions[1];
+
+    m_point_shadow->prepare_shader(g_point_shadow_depth, active_light_pos);
+    m_point_shadow->bind_framebuffer();
+
+    draw_houses(g_point_shadow_depth);
+    draw_lampposts(g_point_shadow_depth);
+    //draw_terrain(g_point_shadow_depth);
+
+    m_point_shadow->unbind_framebuffer();
 }
 }

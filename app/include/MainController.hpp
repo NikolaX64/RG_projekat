@@ -3,6 +3,7 @@
 
 #include <engine/core/Controller.hpp>
 #include <engine/graphics/PostProcessor.hpp>
+#include <engine/graphics/PointShadow.hpp>
 
 namespace app {
 
@@ -12,6 +13,8 @@ public:
 
 private:
     std::unique_ptr<engine::graphics::PostProcessor> m_post_processor{nullptr};
+
+    std::unique_ptr<engine::graphics::PointShadow> m_point_shadow{nullptr};
 
     void initialize() override;
 
@@ -27,11 +30,11 @@ private:
 
     void update() override;
 
-    void draw_lampposts();
+    void draw_lampposts(engine::resources::Shader *shader);
 
-    void draw_houses();
+    void draw_houses(engine::resources::Shader *shader);
 
-    void draw_terrain();
+    void draw_terrain(engine::resources::Shader *shader);
 
     void draw_skybox();
 
@@ -42,6 +45,8 @@ private:
     void draw_regular();
 
     void draw_post_processed();
+
+    void shadow_depth_pass();
 };
 
 }
