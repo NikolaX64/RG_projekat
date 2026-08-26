@@ -4,6 +4,7 @@
 #include <engine/core/Controller.hpp>
 #include <engine/graphics/PostProcessor.hpp>
 #include <engine/graphics/PointShadow.hpp>
+#include <engine/graphics/Terrain.hpp>
 
 namespace app {
 
@@ -20,6 +21,7 @@ public:
 private:
     std::unique_ptr<engine::graphics::PostProcessor> m_post_processor{nullptr};
     std::unique_ptr<engine::graphics::PointShadow> m_point_shadow{nullptr};
+    std::unique_ptr<engine::graphics::Terrain> m_terrain{nullptr};
 
     engine::resources::Shader *m_point_shadow_shader = nullptr;
     engine::resources::Shader *m_point_shadow_depth_shader = nullptr;
@@ -81,7 +83,7 @@ private:
 
     void shadow_depth_pass();
 
-    void setup_lightning_uniforms(engine::resources::Shader *shader);
+    void setup_lighting_uniforms(engine::resources::Shader *shader);
 };
 
 }

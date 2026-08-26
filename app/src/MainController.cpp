@@ -48,6 +48,7 @@ void MainController::initialize() {
 
     m_post_processor = std::make_unique<engine::graphics::PostProcessor>(g_window_width, g_window_height);
     m_point_shadow = std::make_unique<engine::graphics::PointShadow>(1024, 1.0f, 25.0f);
+    m_terrain = std::make_unique<engine::graphics::Terrain>(25.0f, 10.0f);
 
     auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
     m_point_shadow_shader = resources->shader("point_shadow");
@@ -105,7 +106,7 @@ void MainController::draw_lampposts(engine::resources::Shader *shader) {
 
     engine::resources::Model *lamppost = resources->model("lamppost");
 
-    setup_lightning_uniforms(shader);
+    setup_lighting_uniforms(shader);
 
     // lampe sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
@@ -165,7 +166,7 @@ void MainController::draw_houses(engine::resources::Shader *shader) {
 
     engine::resources::Model *house = resources->model("house");
 
-    setup_lightning_uniforms(shader);
+    setup_lighting_uniforms(shader);
 
     // kuce sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
@@ -205,6 +206,31 @@ void MainController::draw_houses(engine::resources::Shader *shader) {
     model = glm::rotate(model, glm::radians(192.0f), glm::vec3(0.0f, 1.0f, 0.0f));
     shader->set_mat4("model", model);
     house->draw(shader);
+}
+
+void MainController::draw_terrain(engine::resources::Shader *shader) {
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+
+    setup_lighting_uniforms(shader);
+    shader->set_mat4("model", glm::mat4(1.0f));
+    shader->set_mat4("view", graphics->camera()->view_matrix());
+    shader->set_mat4("projection", graphics->projection_matrix());
+
+    // garantovano da će uvek biti lokacija vrednosti GL_TEXTURE0
+    constexpr int32_t GL_TEXTURE_UNIT_0 = 0x84C0;
+
+    resources->texture("grass")->bind(GL_TEXTURE_UNIT_0 + 0);
+    resources->texture("grass_specular")->bind(GL_TEXTURE_UNIT_0 + 1);
+    resources->texture("cobblestone")->bind(GL_TEXTURE_UNIT_0 + 2);
+    resources->texture("cobblestone_specular")->bind(GL_TEXTURE_UNIT_0 + 3);
+
+    shader->set_int("texture_grass", 0);
+    shader->set_int("texture_grass_specular", 1);
+    shader->set_int("texture_cobblestone", 2);
+    shader->set_int("texture_cobblestone_specular", 3);
+
+    m_terrain->draw();
 }
 
 void MainController::draw_skybox() {
@@ -298,7 +324,7 @@ void MainController::shadow_depth_pass() {
     m_point_shadow->unbind_framebuffer();
 }
 
-void MainController::setup_lightning_uniforms(engine::resources::Shader *shader) {
+void MainController::setup_lighting_uniforms(engine::resources::Shader *shader) {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
 
     shader->use();
