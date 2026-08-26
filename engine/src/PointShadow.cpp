@@ -4,6 +4,7 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glad/glad.h>
 #include <vector>
+#include <engine/platform/PlatformController.hpp>
 
 engine::graphics::PointShadow::PointShadow(unsigned int shadow_resolution, float near_plane, float far_plane) {
     m_shadow_resolution = shadow_resolution;
@@ -15,17 +16,20 @@ engine::graphics::PointShadow::PointShadow(unsigned int shadow_resolution, float
 
 engine::graphics::PointShadow::~PointShadow() {
     if (m_depth_cubemap) { glDeleteTextures(1, &m_depth_cubemap); }
-    if (m_depth_map_FBO) { glDeleteFramebuffers(1, &m_depth_map_FBO); }
+    if (m_depth_map_fbo) { glDeleteFramebuffers(1, &m_depth_map_fbo); }
 }
 
 void engine::graphics::PointShadow::bind_framebuffer() {
     glViewport(0, 0, m_shadow_resolution, m_shadow_resolution);
-    glBindFramebuffer(GL_FRAMEBUFFER, m_depth_map_FBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, m_depth_map_fbo);
     glClear(GL_DEPTH_BUFFER_BIT);
 }
 
 void engine::graphics::PointShadow::unbind_framebuffer() {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+    glViewport(0, 0, platform->window()->width(), platform->window()->height());
 }
 
 void engine::graphics::PointShadow::prepare_shader(engine::resources::Shader *point_shadow_shader, const glm::vec3 &light_pos) {
@@ -52,7 +56,7 @@ void engine::graphics::PointShadow::bind_cubemap_texture(unsigned int texture_un
 }
 
 void engine::graphics::PointShadow::init_depth_cubemap() {
-    glGenFramebuffers(1, &m_depth_map_FBO);
+    glGenFramebuffers(1, &m_depth_map_fbo);
 
     glGenTextures(1, &m_depth_cubemap);
     glBindTexture(GL_TEXTURE_CUBE_MAP, m_depth_cubemap);
@@ -64,7 +68,7 @@ void engine::graphics::PointShadow::init_depth_cubemap() {
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 
-    glBindFramebuffer(GL_FRAMEBUFFER, m_depth_map_FBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, m_depth_map_fbo);
     glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, m_depth_cubemap, 0);
     glDrawBuffer(GL_NONE);
     glReadBuffer(GL_NONE);

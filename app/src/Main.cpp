@@ -1,12 +1,12 @@
 #include <engine/core/Engine.hpp>
 #include <MyApp.hpp>
-#include <iostream>
+#include <spdlog/spdlog.h>
 
 int main(int argc, char **argv) {
     auto app = std::make_unique<app::MyApp>();
 
-    try { app->run(argc, argv); } catch (engine::util::EngineError error) {
-        std::cerr << error.message() << std::endl;
+    try { app->run(argc, argv); } catch (engine::util::EngineError &error) {
+        spdlog::error(error.message() + "\n");
         return 1;
     }
 

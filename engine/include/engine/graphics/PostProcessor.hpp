@@ -20,12 +20,12 @@ public:
     void resize(int width, int height);
 
 private:
-    unsigned int m_FBO{0};
-    unsigned int m_RBO{0};
+    unsigned int m_fbo{0};
+    unsigned int m_rbo{0};
     unsigned int m_texture_color_buffer{0};
 
-    unsigned int m_quadVAO{0};
-    unsigned int m_quadVBO{0};
+    unsigned int m_quad_vao{0};
+    unsigned int m_quad_vbo{0};
 
     int m_width;
     int m_height;

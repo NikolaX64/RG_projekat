@@ -5,7 +5,6 @@
 #include <engine/platform/PlatformController.hpp>
 #include <engine/resources/ResourcesController.hpp>
 #include <engine/util/Configuration.hpp>
-#include <glad/glad.h>
 
 namespace app {
 
@@ -72,7 +71,7 @@ void MainController::poll_events() {
     if (platform->key(engine::platform::KeyId::KEY_G).state() == engine::platform::Key::State::JustPressed) {
         if (m_phase_change_state == PhaseChangeState::IDLE) {
             m_phase_change_state = PhaseChangeState::WAITING_FOR_TIME_CHANGE;
-            m_transition_timer = M_CHANGE_DELAY;
+            m_transition_timer = m_change_delay;
         }
     }
     if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) { m_lantern_light_color_selected = (m_lantern_light_color_selected + 1) % 6; }
@@ -208,101 +207,6 @@ void MainController::draw_houses(engine::resources::Shader *shader) {
     house->draw(shader);
 }
 
-void MainController::draw_terrain(engine::resources::Shader *shader) {
-    if (m_terrain_vao == 0) {
-        float terrain_size = 25.0f;
-        float texture_repeat = 10.0f;
-
-        float vertices[] = {
-                //position                        //normal            //texture
-                -terrain_size, 0.0f, -terrain_size, 0.0f, 1.0f, 0.0f, 0.0f, texture_repeat,
-                -terrain_size, 0.0f, terrain_size, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
-                terrain_size, 0.0f, terrain_size, 0.0f, 1.0f, 0.0f, texture_repeat, 0.0f,
-                terrain_size, 0.0f, -terrain_size, 0.0f, 1.0f, 0.0f, texture_repeat, texture_repeat
-        };
-
-        unsigned int indices[] = {
-                0, 1, 2,
-                0, 2, 3
-        };
-
-        glGenVertexArrays(1, &m_terrain_vao);
-        glGenBuffers(1, &m_terrain_vbo);
-        glGenBuffers(1, &m_terrain_ebo);
-
-        glBindVertexArray(m_terrain_vao);
-
-        glBindBuffer(GL_ARRAY_BUFFER, m_terrain_vbo);
-        glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
-
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_terrain_ebo);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), reinterpret_cast<void *>(0));
-        glEnableVertexAttribArray(1);
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), reinterpret_cast<void *>(3 * sizeof(float)));
-        glEnableVertexAttribArray(2);
-        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), reinterpret_cast<void *>(6 * sizeof(float)));
-    }
-
-    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
-    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
-
-    shader->use();
-
-    shader->set_vec3("view_pos", graphics->camera()->Position);
-    for (int i = 0; i < 8; i++) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", M_LANTERN_LIGHT_POSITIONS[i]); }
-
-    if (m_is_day) {
-        shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
-        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -5.0f));
-        shader->set_float("dir_ambient_intensity", 0.35f);
-    } else {
-        shader->set_vec3("dir_light_color", glm::vec3(0.39f, 0.42f, 0.5f));
-        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.8f));
-        shader->set_float("dir_ambient_intensity", 0.05f);
-    }
-
-    if (!m_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
-        shader->set_float("lantern_intensity", 1.0f);
-        shader->set_vec3("lantern_light_color", M_LANTERN_LIGHT_COLORS[m_lantern_light_color_selected]);
-    }
-
-    shader->set_mat4("projection", graphics->projection_matrix());
-    shader->set_mat4("view", graphics->camera()->view_matrix());
-    shader->set_mat4("model", glm::mat4(1.0f));
-
-    glActiveTexture(GL_TEXTURE0);
-    auto grass_texture = resources->texture("grass");
-    glBindTexture(GL_TEXTURE_2D, grass_texture->id());
-
-    glActiveTexture(GL_TEXTURE1);
-    auto grass_specular_texture = resources->texture("grass_specular");
-    glBindTexture(GL_TEXTURE_2D, grass_specular_texture->id());
-
-    glActiveTexture(GL_TEXTURE2);
-    auto cobblestone_texture = resources->texture("cobblestone");
-    glBindTexture(GL_TEXTURE_2D, cobblestone_texture->id());
-
-    glActiveTexture(GL_TEXTURE3);
-    auto cobblestone_specular_texture = resources->texture("cobblestone_specular");
-    glBindTexture(GL_TEXTURE_2D, cobblestone_specular_texture->id());
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-
-    shader->set_int("texture_grass", 0);
-    shader->set_int("texture_grass_specular", 1);
-    shader->set_int("texture_cobblestone", 2);
-    shader->set_int("texture_cobblestone_specular", 3);
-
-    glBindVertexArray(m_terrain_vao);
-    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
-
-    glBindVertexArray(0);
-}
-
 void MainController::draw_skybox() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     auto shader = engine::core::Controller::get<engine::resources::ResourcesController>()->shader("skybox");
@@ -337,7 +241,7 @@ void MainController::handle_transition() {
             if (m_phase_change_state == PhaseChangeState::WAITING_FOR_TIME_CHANGE) {
                 m_is_day = !m_is_day;
                 m_phase_change_state = PhaseChangeState::WAITING_FOR_LANTERNS;
-                m_transition_timer = M_CHANGE_DELAY;
+                m_transition_timer = m_change_delay;
             } else if (m_phase_change_state == PhaseChangeState::WAITING_FOR_LANTERNS) {
                 m_lanterns_on = !m_lanterns_on;
                 m_phase_change_state = PhaseChangeState::IDLE;
@@ -349,20 +253,18 @@ void MainController::handle_transition() {
 std::string_view MainController::name() const { return "app::MainController"; }
 
 void MainController::draw_regular() {
-    glViewport(0, 0, g_window_width, g_window_height);
-
     m_point_shadow_shader->use();
     m_point_shadow->bind_cubemap_texture(4);
     m_point_shadow_shader->set_int("depth_map", 4);
     m_point_shadow_shader->set_float("far_plane", 25.0f);
     m_point_shadow_shader->set_bool("shadows", m_lanterns_on);
-    m_point_shadow_shader->set_vec3("light_pos", M_LANTERN_LIGHT_POSITIONS[1]);
+    m_point_shadow_shader->set_vec3("light_pos", m_lantern_light_positions[1]);
 
     m_point_shadow_terrain_shader->use();
     m_point_shadow_terrain_shader->set_int("depth_map", 4);
     m_point_shadow_terrain_shader->set_float("far_plane", 25.0f);
     m_point_shadow_terrain_shader->set_bool("shadows", m_lanterns_on);
-    m_point_shadow_terrain_shader->set_vec3("light_pos", M_LANTERN_LIGHT_POSITIONS[1]);
+    m_point_shadow_terrain_shader->set_vec3("light_pos", m_lantern_light_positions[1]);
 
     draw_lampposts(m_point_shadow_shader);
     draw_houses(m_point_shadow_shader);
@@ -384,7 +286,7 @@ void MainController::draw_post_processed() {
 void MainController::shadow_depth_pass() {
     if (!m_lanterns_on) { return; }
 
-    glm::vec3 active_light_pos = M_LANTERN_LIGHT_POSITIONS[1];
+    glm::vec3 active_light_pos = m_lantern_light_positions[1];
 
     m_point_shadow->prepare_shader(m_point_shadow_depth_shader, active_light_pos);
     m_point_shadow->bind_framebuffer();
@@ -402,7 +304,7 @@ void MainController::setup_lightning_uniforms(engine::resources::Shader *shader)
     shader->use();
     shader->set_vec3("view_pos", graphics->camera()->Position);
 
-    for (int i = 0; i < 8; ++i) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", M_LANTERN_LIGHT_POSITIONS[i]); }
+    for (int i = 0; i < 8; ++i) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", m_lantern_light_positions[i]); }
 
     if (m_is_day) {
         shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
@@ -416,7 +318,7 @@ void MainController::setup_lightning_uniforms(engine::resources::Shader *shader)
 
     if (!m_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
         shader->set_float("lantern_intensity", 1.0f);
-        shader->set_vec3("lantern_light_color", M_LANTERN_LIGHT_COLORS[m_lantern_light_color_selected]);
+        shader->set_vec3("lantern_light_color", m_lantern_light_colors[m_lantern_light_color_selected]);
     }
 }
 }

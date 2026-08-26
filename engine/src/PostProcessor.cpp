@@ -11,15 +11,15 @@ engine::graphics::PostProcessor::PostProcessor(const int width, const int height
 }
 
 engine::graphics::PostProcessor::~PostProcessor() {
-    glDeleteFramebuffers(1, &m_FBO);
-    glDeleteRenderbuffers(1, &m_RBO);
+    glDeleteFramebuffers(1, &m_fbo);
+    glDeleteRenderbuffers(1, &m_rbo);
     glDeleteTextures(1, &m_texture_color_buffer);
-    glDeleteVertexArrays(1, &m_quadVAO);
-    glDeleteBuffers(1, &m_quadVBO);
+    glDeleteVertexArrays(1, &m_quad_vao);
+    glDeleteBuffers(1, &m_quad_vbo);
 }
 
 void engine::graphics::PostProcessor::bind_framebuffer() {
-    glBindFramebuffer(GL_FRAMEBUFFER, m_FBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     //glViewport(0, 0, m_width, m_height);
@@ -38,7 +38,7 @@ void engine::graphics::PostProcessor::draw_post_processed(engine::resources::Sha
     post_processing_shader->set_int("screen_texture", 0);
 
     glDisable(GL_DEPTH_TEST);
-    glBindVertexArray(m_quadVAO);
+    glBindVertexArray(m_quad_vao);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glBindVertexArray(0);
     glEnable(GL_DEPTH_TEST);
@@ -54,14 +54,14 @@ void engine::graphics::PostProcessor::resize(int width, int height) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, m_width, m_height, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    glBindRenderbuffer(GL_RENDERBUFFER, m_RBO);
+    glBindRenderbuffer(GL_RENDERBUFFER, m_rbo);
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, m_width, m_height);
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
 }
 
 void engine::graphics::PostProcessor::init_framebuffer() {
-    glGenFramebuffers(1, &m_FBO);
-    glBindFramebuffer(GL_FRAMEBUFFER, m_FBO);
+    glGenFramebuffers(1, &m_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
 
     glGenTextures(1, &m_texture_color_buffer);
     glBindTexture(GL_TEXTURE_2D, m_texture_color_buffer);
@@ -74,12 +74,12 @@ void engine::graphics::PostProcessor::init_framebuffer() {
 
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_texture_color_buffer, 0);
 
-    glGenRenderbuffers(1, &m_RBO);
-    glBindRenderbuffer(GL_RENDERBUFFER, m_RBO);
+    glGenRenderbuffers(1, &m_rbo);
+    glBindRenderbuffer(GL_RENDERBUFFER, m_rbo);
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, m_width, m_height);
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
 
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_RBO);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_rbo);
 
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         // promeniti tip greške koji se baca
@@ -99,12 +99,12 @@ void engine::graphics::PostProcessor::init_quad() {
             1.0f, 1.0f, 1.0f, 1.0f
     };
 
-    glGenVertexArrays(1, &m_quadVAO);
-    glGenBuffers(1, &m_quadVBO);
+    glGenVertexArrays(1, &m_quad_vao);
+    glGenBuffers(1, &m_quad_vbo);
 
-    glBindVertexArray(m_quadVAO);
+    glBindVertexArray(m_quad_vao);
 
-    glBindBuffer(GL_ARRAY_BUFFER, m_quadVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, m_quad_vbo);
     glBufferData(GL_ARRAY_BUFFER, sizeof(quad_vertices), quad_vertices, GL_STATIC_DRAW);
 
     glEnableVertexAttribArray(0);

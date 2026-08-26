@@ -20,7 +20,7 @@ public:
 
 private:
     unsigned int m_depth_cubemap{0};
-    unsigned int m_depth_map_FBO{0};
+    unsigned int m_depth_map_fbo{0};
 
     unsigned int m_shadow_resolution{1024};
     float m_near_plane{1.0f};

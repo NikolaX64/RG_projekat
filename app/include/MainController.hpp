@@ -34,16 +34,16 @@ private:
     bool m_lanterns_on = false;
     bool m_post_processing_enabled = false;
     float m_transition_timer = 0.0f;
-    const float M_CHANGE_DELAY = 3.0f;
+    const float m_change_delay = 3.0f;
 
     unsigned int m_lantern_light_color_selected = 0;
-    const glm::vec3 M_LANTERN_LIGHT_POSITIONS[8] = {
+    const glm::vec3 m_lantern_light_positions[8] = {
             glm::vec3(4.0f, 6.0f, -20.0f), glm::vec3(4.0f, 6.0f, -6.66f),
             glm::vec3(4.0f, 6.0f, 6.66f), glm::vec3(4.0f, 6.0f, 20.0f),
             glm::vec3(-4.0f, 6.0f, -20.0f), glm::vec3(-4.0f, 6.0f, -6.66f),
             glm::vec3(-4.0f, 6.0f, 6.66f), glm::vec3(-4.0f, 6.0f, 20.0f),
     };
-    const glm::vec3 M_LANTERN_LIGHT_COLORS[6] = {
+    const glm::vec3 m_lantern_light_colors[6] = {
             glm::vec3(1.0f, 0.7f, 0.3f), glm::vec3(1.0f, 0.05f, 0.6f),
             glm::vec3(0.1f, 1.0f, 0.2f), glm::vec3(0.5f, 0.1f, 1.0f),
             glm::vec3(0.0f, 0.8f, 1.0f), glm::vec3(1.0f, 0.02f, 0.02f)
