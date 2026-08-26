@@ -9,53 +9,9 @@
 
 namespace app {
 
-enum class PhaseChangeState {
-    IDLE,
-    WAITING_FOR_TIME_CHANGE,
-    WAITING_FOR_LANTERNS
-};
-
 int g_window_width = 0;
 int g_window_height = 0;
-
-unsigned int g_terrainVAO = 0;
-unsigned int g_terrainVBO = 0;
-unsigned int g_terrainEBO = 0;
-
 bool g_cursor_enabled = false;
-bool g_post_processing_enabled = false;
-
-PhaseChangeState g_phase_change_state = PhaseChangeState::IDLE;
-bool g_is_day = true;
-bool g_lanterns_on = false;
-float g_transition_timer = 0.0f;
-const float G_CHANGE_DELAY = 3.0f;
-
-glm::vec3 g_lantern_light_positions[8] = {
-        glm::vec3(4.0f, 6.0f, -20.0f),
-        glm::vec3(4.0f, 6.0f, -6.66f),
-        glm::vec3(4.0f, 6.0f, 6.66f),
-        glm::vec3(4.0f, 6.0f, 20.0f),
-        glm::vec3(-4.0f, 6.0f, -20.0f),
-        glm::vec3(-4.0f, 6.0f, -6.66f),
-        glm::vec3(-4.0f, 6.0f, 6.66f),
-        glm::vec3(-4.0f, 6.0f, 20.0f),
-};
-
-unsigned int g_lantern_light_color_selected = 0;
-
-glm::vec3 g_lantern_light_colors[6] = {
-        glm::vec3(1.0f, 0.7f, 0.3f),
-        glm::vec3(1.0f, 0.05f, 0.6f),
-        glm::vec3(0.1f, 1.0f, 0.2f),
-        glm::vec3(0.5f, 0.1f, 1.0f),
-        glm::vec3(0.0f, 0.8f, 1.0f),
-        glm::vec3(1.0f, 0.02f, 0.02f)
-};
-
-engine::resources::Shader *g_point_shadow = nullptr;
-engine::resources::Shader *g_point_shadow_depth = nullptr;
-engine::resources::Shader *g_point_shadow_terrain = nullptr;
 
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
@@ -95,18 +51,15 @@ void MainController::initialize() {
     m_point_shadow = std::make_unique<engine::graphics::PointShadow>(1024, 1.0f, 25.0f);
 
     auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
-    g_point_shadow = resources->shader("point_shadow");
-    g_point_shadow_depth = resources->shader("point_shadow_depth");
-    g_point_shadow_terrain = resources->shader("point_shadow_terrain");
+    m_point_shadow_shader = resources->shader("point_shadow");
+    m_point_shadow_depth_shader = resources->shader("point_shadow_depth");
+    m_point_shadow_terrain_shader = resources->shader("point_shadow_terrain");
 
 }
 
 bool MainController::loop() {
     auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
-
-    if (platform->key(engine::platform::KeyId::KEY_ESCAPE).is_down()) { return false; }
-
-    return true;
+    return !platform->key(engine::platform::KeyId::KEY_ESCAPE).is_down();
 }
 
 void MainController::poll_events() {
@@ -117,20 +70,20 @@ void MainController::poll_events() {
         platform->set_enable_cursor(g_cursor_enabled);
     }
     if (platform->key(engine::platform::KeyId::KEY_G).state() == engine::platform::Key::State::JustPressed) {
-        if (g_phase_change_state == PhaseChangeState::IDLE) {
-            g_phase_change_state = PhaseChangeState::WAITING_FOR_TIME_CHANGE;
-            g_transition_timer = G_CHANGE_DELAY;
+        if (m_phase_change_state == PhaseChangeState::IDLE) {
+            m_phase_change_state = PhaseChangeState::WAITING_FOR_TIME_CHANGE;
+            m_transition_timer = M_CHANGE_DELAY;
         }
     }
-    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) { g_lantern_light_color_selected = (g_lantern_light_color_selected + 1) % 6; }
-    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) { g_post_processing_enabled = !g_post_processing_enabled; }
+    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) { m_lantern_light_color_selected = (m_lantern_light_color_selected + 1) % 6; }
+    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) { m_post_processing_enabled = !m_post_processing_enabled; }
 
 }
 
 void MainController::draw() {
     shadow_depth_pass();
 
-    if (g_post_processing_enabled) { draw_post_processed(); } else { draw_regular(); }
+    if (m_post_processing_enabled) { draw_post_processed(); } else { draw_regular(); }
 }
 
 void MainController::begin_draw() { engine::graphics::OpenGL::clear_buffers(); }
@@ -153,25 +106,7 @@ void MainController::draw_lampposts(engine::resources::Shader *shader) {
 
     engine::resources::Model *lamppost = resources->model("lamppost");
 
-    shader->use();
-
-    shader->set_vec3("view_pos", graphics->camera()->Position);
-    for (int i = 0; i < 8; i++) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", g_lantern_light_positions[i]); }
-
-    if (g_is_day) {
-        shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
-        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -5.0f));
-        shader->set_float("dir_ambient_intensity", 0.25f);
-    } else {
-        shader->set_vec3("dir_light_color", glm::vec3(0.39f, 0.42f, 0.5f));
-        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.8f));
-        shader->set_float("dir_ambient_intensity", 0.05f);
-    }
-
-    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
-        shader->set_float("lantern_intensity", 1.0f);
-        shader->set_vec3("lantern_light_color", g_lantern_light_colors[g_lantern_light_color_selected]);
-    }
+    setup_lightning_uniforms(shader);
 
     // lampe sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
@@ -231,25 +166,7 @@ void MainController::draw_houses(engine::resources::Shader *shader) {
 
     engine::resources::Model *house = resources->model("house");
 
-    shader->use();
-
-    shader->set_vec3("view_pos", graphics->camera()->Position);
-    for (int i = 0; i < 8; i++) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", g_lantern_light_positions[i]); }
-
-    if (g_is_day) {
-        shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
-        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -5.0f));
-        shader->set_float("dir_ambient_intensity", 0.25f);
-    } else {
-        shader->set_vec3("dir_light_color", glm::vec3(0.39f, 0.42f, 0.5f));
-        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.8f));
-        shader->set_float("dir_ambient_intensity", 0.05f);
-    }
-
-    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
-        shader->set_float("lantern_intensity", 1.0f);
-        shader->set_vec3("lantern_light_color", g_lantern_light_colors[g_lantern_light_color_selected]);
-    }
+    setup_lightning_uniforms(shader);
 
     // kuce sa jedne strane
     glm::mat4 model = glm::mat4(1.0f);
@@ -292,7 +209,7 @@ void MainController::draw_houses(engine::resources::Shader *shader) {
 }
 
 void MainController::draw_terrain(engine::resources::Shader *shader) {
-    if (g_terrainVAO == 0) {
+    if (m_terrain_vao == 0) {
         float terrain_size = 25.0f;
         float texture_repeat = 10.0f;
 
@@ -309,16 +226,16 @@ void MainController::draw_terrain(engine::resources::Shader *shader) {
                 0, 2, 3
         };
 
-        glGenVertexArrays(1, &g_terrainVAO);
-        glGenBuffers(1, &g_terrainVBO);
-        glGenBuffers(1, &g_terrainEBO);
+        glGenVertexArrays(1, &m_terrain_vao);
+        glGenBuffers(1, &m_terrain_vbo);
+        glGenBuffers(1, &m_terrain_ebo);
 
-        glBindVertexArray(g_terrainVAO);
+        glBindVertexArray(m_terrain_vao);
 
-        glBindBuffer(GL_ARRAY_BUFFER, g_terrainVBO);
+        glBindBuffer(GL_ARRAY_BUFFER, m_terrain_vbo);
         glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
 
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g_terrainEBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_terrain_ebo);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
 
         glEnableVertexAttribArray(0);
@@ -335,9 +252,9 @@ void MainController::draw_terrain(engine::resources::Shader *shader) {
     shader->use();
 
     shader->set_vec3("view_pos", graphics->camera()->Position);
-    for (int i = 0; i < 8; i++) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", g_lantern_light_positions[i]); }
+    for (int i = 0; i < 8; i++) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", M_LANTERN_LIGHT_POSITIONS[i]); }
 
-    if (g_is_day) {
+    if (m_is_day) {
         shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
         shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -5.0f));
         shader->set_float("dir_ambient_intensity", 0.35f);
@@ -347,9 +264,9 @@ void MainController::draw_terrain(engine::resources::Shader *shader) {
         shader->set_float("dir_ambient_intensity", 0.05f);
     }
 
-    if (!g_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
+    if (!m_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
         shader->set_float("lantern_intensity", 1.0f);
-        shader->set_vec3("lantern_light_color", g_lantern_light_colors[g_lantern_light_color_selected]);
+        shader->set_vec3("lantern_light_color", M_LANTERN_LIGHT_COLORS[m_lantern_light_color_selected]);
     }
 
     shader->set_mat4("projection", graphics->projection_matrix());
@@ -380,7 +297,7 @@ void MainController::draw_terrain(engine::resources::Shader *shader) {
     shader->set_int("texture_cobblestone", 2);
     shader->set_int("texture_cobblestone_specular", 3);
 
-    glBindVertexArray(g_terrainVAO);
+    glBindVertexArray(m_terrain_vao);
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
 
     glBindVertexArray(0);
@@ -390,7 +307,7 @@ void MainController::draw_skybox() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     auto shader = engine::core::Controller::get<engine::resources::ResourcesController>()->shader("skybox");
     auto skybox_cube = static_cast<engine::resources::Skybox *>(nullptr);
-    if (g_is_day) { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_day"); } else { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night"); }
+    if (m_is_day) { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_day"); } else { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night"); }
 
     graphics->draw_skybox(shader, skybox_cube);
 }
@@ -410,20 +327,20 @@ void MainController::update_camera() {
 }
 
 void MainController::handle_transition() {
-    if (g_phase_change_state != PhaseChangeState::IDLE) {
+    if (m_phase_change_state != PhaseChangeState::IDLE) {
         auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
         float dt = platform->dt();
 
-        g_transition_timer -= dt;
+        m_transition_timer -= dt;
 
-        if (g_transition_timer <= 0.0f) {
-            if (g_phase_change_state == PhaseChangeState::WAITING_FOR_TIME_CHANGE) {
-                g_is_day = !g_is_day;
-                g_phase_change_state = PhaseChangeState::WAITING_FOR_LANTERNS;
-                g_transition_timer = G_CHANGE_DELAY;
-            } else if (g_phase_change_state == PhaseChangeState::WAITING_FOR_LANTERNS) {
-                g_lanterns_on = !g_lanterns_on;
-                g_phase_change_state = PhaseChangeState::IDLE;
+        if (m_transition_timer <= 0.0f) {
+            if (m_phase_change_state == PhaseChangeState::WAITING_FOR_TIME_CHANGE) {
+                m_is_day = !m_is_day;
+                m_phase_change_state = PhaseChangeState::WAITING_FOR_LANTERNS;
+                m_transition_timer = M_CHANGE_DELAY;
+            } else if (m_phase_change_state == PhaseChangeState::WAITING_FOR_LANTERNS) {
+                m_lanterns_on = !m_lanterns_on;
+                m_phase_change_state = PhaseChangeState::IDLE;
             }
         }
     }
@@ -434,22 +351,22 @@ std::string_view MainController::name() const { return "app::MainController"; }
 void MainController::draw_regular() {
     glViewport(0, 0, g_window_width, g_window_height);
 
-    g_point_shadow->use();
-    m_point_shadow->bind_cubemap_texture(5);
-    g_point_shadow->set_int("depth_map", 5);
-    g_point_shadow->set_float("far_plane", 25.0f);
-    g_point_shadow->set_bool("shadows", g_lanterns_on);
-    g_point_shadow->set_vec3("light_pos", g_lantern_light_positions[1]);
+    m_point_shadow_shader->use();
+    m_point_shadow->bind_cubemap_texture(4);
+    m_point_shadow_shader->set_int("depth_map", 4);
+    m_point_shadow_shader->set_float("far_plane", 25.0f);
+    m_point_shadow_shader->set_bool("shadows", m_lanterns_on);
+    m_point_shadow_shader->set_vec3("light_pos", M_LANTERN_LIGHT_POSITIONS[1]);
 
-    g_point_shadow_terrain->use();
-    g_point_shadow_terrain->set_int("depth_map", 5);
-    g_point_shadow_terrain->set_float("far_plane", 25.0f);
-    g_point_shadow_terrain->set_bool("shadows", g_lanterns_on);
-    g_point_shadow_terrain->set_vec3("light_pos", g_lantern_light_positions[1]);
+    m_point_shadow_terrain_shader->use();
+    m_point_shadow_terrain_shader->set_int("depth_map", 4);
+    m_point_shadow_terrain_shader->set_float("far_plane", 25.0f);
+    m_point_shadow_terrain_shader->set_bool("shadows", m_lanterns_on);
+    m_point_shadow_terrain_shader->set_vec3("light_pos", M_LANTERN_LIGHT_POSITIONS[1]);
 
-    draw_lampposts(g_point_shadow);
-    draw_houses(g_point_shadow);
-    draw_terrain(g_point_shadow_terrain);
+    draw_lampposts(m_point_shadow_shader);
+    draw_houses(m_point_shadow_shader);
+    draw_terrain(m_point_shadow_terrain_shader);
     draw_skybox();
 }
 
@@ -465,19 +382,41 @@ void MainController::draw_post_processed() {
 }
 
 void MainController::shadow_depth_pass() {
-    if (!g_lanterns_on) { return; }
+    if (!m_lanterns_on) { return; }
 
-    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    glm::vec3 active_light_pos = M_LANTERN_LIGHT_POSITIONS[1];
 
-    glm::vec3 active_light_pos = g_lantern_light_positions[1];
-
-    m_point_shadow->prepare_shader(g_point_shadow_depth, active_light_pos);
+    m_point_shadow->prepare_shader(m_point_shadow_depth_shader, active_light_pos);
     m_point_shadow->bind_framebuffer();
 
-    draw_houses(g_point_shadow_depth);
-    draw_lampposts(g_point_shadow_depth);
+    draw_houses(m_point_shadow_depth_shader);
+    draw_lampposts(m_point_shadow_depth_shader);
     //draw_terrain(g_point_shadow_depth);
 
     m_point_shadow->unbind_framebuffer();
+}
+
+void MainController::setup_lightning_uniforms(engine::resources::Shader *shader) {
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+
+    shader->use();
+    shader->set_vec3("view_pos", graphics->camera()->Position);
+
+    for (int i = 0; i < 8; ++i) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", M_LANTERN_LIGHT_POSITIONS[i]); }
+
+    if (m_is_day) {
+        shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
+        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -5.0f));
+        shader->set_float("dir_ambient_intensity", 0.25f);
+    } else {
+        shader->set_vec3("dir_light_color", glm::vec3(0.39f, 0.42f, 0.5f));
+        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.8f));
+        shader->set_float("dir_ambient_intensity", 0.05f);
+    }
+
+    if (!m_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
+        shader->set_float("lantern_intensity", 1.0f);
+        shader->set_vec3("lantern_light_color", M_LANTERN_LIGHT_COLORS[m_lantern_light_color_selected]);
+    }
 }
 }
