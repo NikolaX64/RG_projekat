@@ -1,52 +1,43 @@
 #include <MainController.hpp>
-#include <thread>
 #include <engine/graphics/GraphicsController.hpp>
 #include <engine/graphics/OpenGL.hpp>
 #include <engine/platform/PlatformController.hpp>
 #include <engine/resources/ResourcesController.hpp>
-#include <engine/util/Configuration.hpp>
+#include <thread>
 
 namespace app {
 
-int g_window_width = 0;
-int g_window_height = 0;
-bool g_cursor_enabled = false;
-
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
-    void on_mouse_move(engine::platform::MousePosition position) override;
+    MainPlatformEventObserver(MainController *main_controller) {
+        m_main_controller = main_controller;
+    }
 
-    void on_window_resize(int width, int height) override;
+    void on_mouse_move(engine::platform::MousePosition position) override {
+        auto camera = engine::core::Controller::get<engine::graphics::GraphicsController>()->camera();
+        camera->rotate_camera(position.dx, position.dy);
+    }
+
+    void on_window_resize(int width, int height) override {
+        m_main_controller->resize_post_processing_resolution(width, height);
+    }
+
+private:
+    MainController *m_main_controller;
 };
-
-void MainPlatformEventObserver::on_mouse_move(engine::platform::MousePosition position) {
-    auto camera = engine::core::Controller::get<engine::graphics::GraphicsController>()->camera();
-    camera->rotate_camera(position.dx, position.dy);
-}
-
-void MainPlatformEventObserver::on_window_resize(int width, int height) {
-    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
-
-    g_window_width = platform->window()->width();
-    g_window_height = platform->window()->height();
-}
 
 void MainController::initialize() {
     engine::graphics::OpenGL::enable_depth_testing();
 
     auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
-    platform->register_platform_event_observer(std::make_unique<MainPlatformEventObserver>());
-    platform->set_enable_cursor(g_cursor_enabled);
+    platform->register_platform_event_observer(std::make_unique<MainPlatformEventObserver>(this));
+    platform->set_enable_cursor(m_cursor_enabled);
 
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     graphics->camera()->Position = glm::vec3(0.0f, 2.0f, 0.0f);
     graphics->camera()->Front = glm::vec3(0.0f, 0.0f, -1.0f);
 
-    auto config = engine::util::Configuration::config();
-    g_window_width = config["window"]["width"].get<int>();
-    g_window_height = config["window"]["height"].get<int>();
-
-    m_post_processor = std::make_unique<engine::graphics::PostProcessor>(g_window_width, g_window_height);
+    m_post_processor = std::make_unique<engine::graphics::PostProcessor>(platform->window()->width(), platform->window()->height());
     m_point_shadow = std::make_unique<engine::graphics::PointShadow>(1024, 1.0f, 25.0f);
     m_terrain = std::make_unique<engine::graphics::Terrain>(25.0f, 10.0f);
 
@@ -54,20 +45,28 @@ void MainController::initialize() {
     m_point_shadow_shader = resources->shader("point_shadow");
     m_point_shadow_depth_shader = resources->shader("point_shadow_depth");
     m_point_shadow_terrain_shader = resources->shader("point_shadow_terrain");
-
 }
 
 bool MainController::loop() {
     auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
-    return !platform->key(engine::platform::KeyId::KEY_ESCAPE).is_down();
+
+    if (platform->key(engine::platform::KeyId::KEY_ESCAPE).is_down()) {
+        m_terrain.reset();
+        m_point_shadow.reset();
+        m_post_processor.reset();
+
+        return false;
+    }
+
+    return true;
 }
 
 void MainController::poll_events() {
     auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
 
     if (platform->key(engine::platform::KeyId::KEY_F1).state() == engine::platform::Key::State::JustPressed) {
-        g_cursor_enabled = !g_cursor_enabled;
-        platform->set_enable_cursor(g_cursor_enabled);
+        m_cursor_enabled = !m_cursor_enabled;
+        platform->set_enable_cursor(m_cursor_enabled);
     }
     if (platform->key(engine::platform::KeyId::KEY_G).state() == engine::platform::Key::State::JustPressed) {
         if (m_phase_change_state == PhaseChangeState::IDLE) {
@@ -75,18 +74,28 @@ void MainController::poll_events() {
             m_transition_timer = m_change_delay;
         }
     }
-    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) { m_lantern_light_color_selected = (m_lantern_light_color_selected + 1) % 6; }
-    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) { m_post_processing_enabled = !m_post_processing_enabled; }
-
+    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) {
+        m_lantern_light_color_selected = (m_lantern_light_color_selected + 1) % 6;
+    }
+    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) {
+        m_post_processing_enabled = !m_post_processing_enabled;
+    }
 }
 
 void MainController::draw() {
     shadow_depth_pass();
 
-    if (m_post_processing_enabled) { draw_post_processed(); } else { draw_regular(); }
+    if (m_post_processing_enabled) {
+        draw_post_processed();
+    }
+    else {
+        draw_regular();
+    }
 }
 
-void MainController::begin_draw() { engine::graphics::OpenGL::clear_buffers(); }
+void MainController::begin_draw() {
+    engine::graphics::OpenGL::clear_buffers();
+}
 
 void MainController::end_draw() {
     auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
@@ -96,8 +105,6 @@ void MainController::end_draw() {
 void MainController::update() {
     update_camera();
     handle_transition();
-
-    if (m_post_processor) { m_post_processor->resize(g_window_width, g_window_height); }
 }
 
 void MainController::draw_lampposts(engine::resources::Shader *shader) {
@@ -141,6 +148,7 @@ void MainController::draw_lampposts(engine::resources::Shader *shader) {
     model = glm::scale(model, glm::vec3(0.4f));
     shader->set_mat4("model", model);
     lamppost->draw(shader);
+
     model = glm::mat4(1.0f);
     model = glm::translate(model, glm::vec3(-4.0f, 0.0f, -6.66f));
     model = glm::scale(model, glm::vec3(0.4f));
@@ -209,26 +217,18 @@ void MainController::draw_houses(engine::resources::Shader *shader) {
 }
 
 void MainController::draw_terrain(engine::resources::Shader *shader) {
-    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
 
     setup_lighting_uniforms(shader);
     shader->set_mat4("model", glm::mat4(1.0f));
     shader->set_mat4("view", graphics->camera()->view_matrix());
     shader->set_mat4("projection", graphics->projection_matrix());
 
-    // garantovano da će uvek biti lokacija vrednosti GL_TEXTURE0
-    constexpr int32_t GL_TEXTURE_UNIT_0 = 0x84C0;
-
-    resources->texture("grass")->bind(GL_TEXTURE_UNIT_0 + 0);
-    resources->texture("grass_specular")->bind(GL_TEXTURE_UNIT_0 + 1);
-    resources->texture("cobblestone")->bind(GL_TEXTURE_UNIT_0 + 2);
-    resources->texture("cobblestone_specular")->bind(GL_TEXTURE_UNIT_0 + 3);
-
-    shader->set_int("texture_grass", 0);
-    shader->set_int("texture_grass_specular", 1);
-    shader->set_int("texture_cobblestone", 2);
-    shader->set_int("texture_cobblestone_specular", 3);
+    shader->bind_texture("texture_grass", resources->texture("grass"));
+    shader->bind_texture("texture_grass_specular", resources->texture("grass_specular"));
+    shader->bind_texture("texture_cobblestone", resources->texture("cobblestone"));
+    shader->bind_texture("texture_cobblestone_specular", resources->texture("cobblestone_specular"));
 
     m_terrain->draw();
 }
@@ -237,7 +237,12 @@ void MainController::draw_skybox() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     auto shader = engine::core::Controller::get<engine::resources::ResourcesController>()->shader("skybox");
     auto skybox_cube = static_cast<engine::resources::Skybox *>(nullptr);
-    if (m_is_day) { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_day"); } else { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night"); }
+    if (m_is_day) {
+        skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_day");
+    }
+    else {
+        skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night");
+    }
 
     graphics->draw_skybox(shader, skybox_cube);
 }
@@ -248,12 +253,24 @@ void MainController::update_camera() {
     auto camera = graphics->camera();
     float dt = platform->dt();
 
-    if (platform->key(engine::platform::KeyId::KEY_W).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::FORWARD, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_A).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::LEFT, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_S).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::BACKWARD, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_D).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::RIGHT, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_SPACE).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::UP, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_LEFT_CONTROL).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::DOWN, 2 * dt); }
+    if (platform->key(engine::platform::KeyId::KEY_W).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::FORWARD, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_A).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::LEFT, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_S).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::BACKWARD, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_D).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::RIGHT, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_SPACE).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::UP, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_LEFT_CONTROL).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::DOWN, 2 * dt);
+    }
 }
 
 void MainController::handle_transition() {
@@ -299,18 +316,15 @@ void MainController::draw_regular() {
 }
 
 void MainController::draw_post_processed() {
-    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
-    engine::resources::Shader *post_processing_shader = resources->shader("post_processing");
-
-    m_post_processor->bind_framebuffer();
+    m_post_processor->begin();
     draw_regular();
-    m_post_processor->unbind_framebuffer();
-
-    m_post_processor->draw_post_processed(post_processing_shader);
+    m_post_processor->end();
 }
 
 void MainController::shadow_depth_pass() {
-    if (!m_lanterns_on) { return; }
+    if (!m_lanterns_on) {
+        return;
+    }
 
     glm::vec3 active_light_pos = m_lantern_light_positions[1];
 
@@ -345,6 +359,12 @@ void MainController::setup_lighting_uniforms(engine::resources::Shader *shader) 
     if (!m_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
         shader->set_float("lantern_intensity", 1.0f);
         shader->set_vec3("lantern_light_color", m_lantern_light_colors[m_lantern_light_color_selected]);
+    }
+}
+
+void MainController::resize_post_processing_resolution(int width, int height) {
+    if (m_post_processing_enabled) {
+        m_post_processor->resize(width, height);
     }
 }
 }
