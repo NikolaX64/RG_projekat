@@ -19,6 +19,10 @@ public:
 
     void resize(int width, int height);
 
+    void begin();
+
+    void end();
+
 private:
     unsigned int m_fbo{0};
     unsigned int m_rbo{0};
@@ -35,6 +39,6 @@ private:
     void init_quad();
 };
 
-}
+}// namespace engine::graphics
 
 #endif

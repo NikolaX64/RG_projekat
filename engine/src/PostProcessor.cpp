@@ -1,4 +1,5 @@
 #include <engine/graphics/PostProcessor.hpp>
+#include <engine/resources/ResourcesController.hpp>
 #include <engine/util/Errors.hpp>
 #include <glad/glad.h>
 
@@ -45,7 +46,9 @@ void engine::graphics::PostProcessor::draw_post_processed(engine::resources::Sha
 }
 
 void engine::graphics::PostProcessor::resize(int width, int height) {
-    if (width <= 0 || height <= 0 || (width == m_width && height == m_height)) { return; }
+    if (width <= 0 || height <= 0 || (width == m_width && height == m_height)) {
+        return;
+    }
 
     m_width = width;
     m_height = height;
@@ -82,7 +85,6 @@ void engine::graphics::PostProcessor::init_framebuffer() {
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_rbo);
 
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        // promeniti tip greške koji se baca
         throw engine::util::EngineError(engine::util::EngineError::Type::OpenGLError, "[ERROR] Framebuffer failed to initialize!");
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -113,4 +115,17 @@ void engine::graphics::PostProcessor::init_quad() {
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void *>(2 * sizeof(float)));
 
     glBindVertexArray(0);
+}
+
+void engine::graphics::PostProcessor::begin() {
+    bind_framebuffer();
+}
+
+void engine::graphics::PostProcessor::end() {
+    unbind_framebuffer();
+
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    engine::resources::Shader *post_processing_shader = resources->shader("post_processing");
+
+    draw_post_processed(post_processing_shader);
 }
