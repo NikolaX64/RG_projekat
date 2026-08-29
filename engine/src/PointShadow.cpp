@@ -1,10 +1,10 @@
 #include <engine/graphics/PointShadow.hpp>
+#include <engine/platform/PlatformController.hpp>
 #include <engine/resources/Shader.hpp>
+#include <glad/glad.h>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
-#include <glad/glad.h>
 #include <vector>
-#include <engine/platform/PlatformController.hpp>
 
 engine::graphics::PointShadow::PointShadow(unsigned int shadow_resolution, float near_plane, float far_plane) {
     m_shadow_resolution = shadow_resolution;
@@ -15,8 +15,12 @@ engine::graphics::PointShadow::PointShadow(unsigned int shadow_resolution, float
 }
 
 engine::graphics::PointShadow::~PointShadow() {
-    if (m_depth_cubemap) { glDeleteTextures(1, &m_depth_cubemap); }
-    if (m_depth_map_fbo) { glDeleteFramebuffers(1, &m_depth_map_fbo); }
+    if (m_depth_cubemap) {
+        glDeleteTextures(1, &m_depth_cubemap);
+    }
+    if (m_depth_map_fbo) {
+        glDeleteFramebuffers(1, &m_depth_map_fbo);
+    }
 }
 
 void engine::graphics::PointShadow::bind_framebuffer() {
@@ -45,7 +49,9 @@ void engine::graphics::PointShadow::prepare_shader(engine::resources::Shader *po
     shadow_transforms.push_back(shadow_projection * glm::lookAt(light_pos, light_pos + glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3(0.0f, -1.0f, 0.0f)));
     shadow_transforms.push_back(shadow_projection * glm::lookAt(light_pos, light_pos + glm::vec3(0.0f, 0.0f, -1.0f), glm::vec3(0.0f, -1.0f, 0.0f)));
 
-    for (int i = 0; i < 6; ++i) { point_shadow_shader->set_mat4("shadow_matrices[" + std::to_string(i) + "]", shadow_transforms[i]); }
+    for (int i = 0; i < 6; ++i) {
+        point_shadow_shader->set_mat4("shadow_matrices[" + std::to_string(i) + "]", shadow_transforms[i]);
+    }
     point_shadow_shader->set_float("far_plane", m_far_plane);
     point_shadow_shader->set_vec3("light_pos", light_pos);
 }
@@ -61,7 +67,9 @@ void engine::graphics::PointShadow::init_depth_cubemap() {
     glGenTextures(1, &m_depth_cubemap);
     glBindTexture(GL_TEXTURE_CUBE_MAP, m_depth_cubemap);
 
-    for (int i = 0; i < 6; ++i) { glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_DEPTH_COMPONENT, m_shadow_resolution, m_shadow_resolution, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr); }
+    for (int i = 0; i < 6; ++i) {
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_DEPTH_COMPONENT, m_shadow_resolution, m_shadow_resolution, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    }
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
