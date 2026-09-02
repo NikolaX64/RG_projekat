@@ -3,13 +3,12 @@
 // clang-format on
 #include <engine/graphics/OpenGL.hpp>
 #include <engine/resources/Shader.hpp>
+#include <engine/util/Errors.hpp>
 
 namespace engine::resources {
 
 void Shader::bind_texture(std::string name, engine::resources::Texture *texture) {
-    if (!texture) {
-        return;
-    }
+    RG_GUARANTEE(texture != nullptr, "[ERROR] Failed to load the texture!");
 
     uint32_t location = CHECKED_GL_CALL(glGetUniformLocation, m_shader_id, name.c_str());
     texture->bind(GL_TEXTURE0 + m_active_texture_unit);
