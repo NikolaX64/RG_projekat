@@ -72,6 +72,8 @@ private:
 
     void update() override;
 
+    void terminate() override;
+
     void draw_lampposts(engine::resources::Shader *shader);
 
     void draw_houses(engine::resources::Shader *shader);

@@ -3,20 +3,23 @@
 #include <engine/graphics/OpenGL.hpp>
 #include <engine/platform/PlatformController.hpp>
 #include <engine/resources/ResourcesController.hpp>
-#include <thread>
 
 namespace app {
 
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
-    MainPlatformEventObserver(MainController *main_controller) { m_main_controller = main_controller; }
+    MainPlatformEventObserver(MainController *main_controller) {
+        m_main_controller = main_controller;
+    }
 
     void on_mouse_move(engine::platform::MousePosition position) override {
         auto camera = engine::core::Controller::get<engine::graphics::GraphicsController>()->camera();
         camera->rotate_camera(position.dx, position.dy);
     }
 
-    void on_window_resize(int width, int height) override { m_main_controller->resize_post_processing_resolution(width, height); }
+    void on_window_resize(int width, int height) override {
+        m_main_controller->resize_post_processing_resolution(width, height);
+    }
 
 private:
     MainController *m_main_controller;
@@ -47,10 +50,6 @@ bool MainController::loop() {
     auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
 
     if (platform->key(engine::platform::KeyId::KEY_ESCAPE).is_down()) {
-        m_terrain.reset();
-        m_point_shadow.reset();
-        m_post_processor.reset();
-
         return false;
     }
 
@@ -70,8 +69,12 @@ void MainController::poll_events() {
             m_transition_timer = m_change_delay;
         }
     }
-    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) { m_lantern_light_color_selected = (m_lantern_light_color_selected + 1) % 6; }
-    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) { m_post_processing_enabled = !m_post_processing_enabled; }
+    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) {
+        m_lantern_light_color_selected = (m_lantern_light_color_selected + 1) % 6;
+    }
+    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) {
+        m_post_processing_enabled = !m_post_processing_enabled;
+    }
 }
 
 void MainController::draw() {
@@ -81,10 +84,14 @@ void MainController::draw() {
         auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
         engine::resources::Shader *post_processing_shader = resources->shader("post_processing");
         draw_post_processed(post_processing_shader);
-    } else { draw_regular(); }
+    } else {
+        draw_regular();
+    }
 }
 
-void MainController::begin_draw() { engine::graphics::OpenGL::clear_buffers(); }
+void MainController::begin_draw() {
+    engine::graphics::OpenGL::clear_buffers();
+}
 
 void MainController::end_draw() {
     auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
@@ -94,6 +101,12 @@ void MainController::end_draw() {
 void MainController::update() {
     update_camera();
     handle_transition();
+}
+
+void MainController::terminate() {
+    m_terrain.reset();
+    m_point_shadow.reset();
+    m_post_processor.reset();
 }
 
 void MainController::draw_lampposts(engine::resources::Shader *shader) {
@@ -222,11 +235,20 @@ void MainController::draw_terrain(engine::resources::Shader *shader) {
     m_terrain->draw();
 }
 
+engine::resources::Skybox* pick_skybox(engine::resources::ResourcesController* resources, bool is_day) {
+    if (is_day) {
+        return resources->skybox("skybox_day");
+    }
+    else {
+        return resources->skybox("skybox_night");
+    }
+}
+
 void MainController::draw_skybox() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     auto shader = engine::core::Controller::get<engine::resources::ResourcesController>()->shader("skybox");
-    auto skybox_cube = static_cast<engine::resources::Skybox *>(nullptr);
-    if (m_is_day) { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_day"); } else { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night"); }
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    auto skybox_cube = pick_skybox(resources, m_is_day);
 
     graphics->draw_skybox(shader, skybox_cube);
 }
@@ -237,12 +259,24 @@ void MainController::update_camera() {
     auto camera = graphics->camera();
     float dt = platform->dt();
 
-    if (platform->key(engine::platform::KeyId::KEY_W).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::FORWARD, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_A).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::LEFT, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_S).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::BACKWARD, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_D).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::RIGHT, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_SPACE).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::UP, 2 * dt); }
-    if (platform->key(engine::platform::KeyId::KEY_LEFT_CONTROL).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::DOWN, 2 * dt); }
+    if (platform->key(engine::platform::KeyId::KEY_W).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::FORWARD, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_A).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::LEFT, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_S).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::BACKWARD, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_D).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::RIGHT, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_SPACE).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::UP, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_LEFT_CONTROL).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::DOWN, 2 * dt);
+    }
 }
 
 void MainController::handle_transition() {
@@ -265,7 +299,9 @@ void MainController::handle_transition() {
     }
 }
 
-std::string_view MainController::name() const { return "app::MainController"; }
+std::string_view MainController::name() const {
+    return "app::MainController";
+}
 
 void MainController::draw_regular() {
     m_point_shadow_shader->use();
@@ -294,7 +330,9 @@ void MainController::draw_post_processed(engine::resources::Shader *post_process
 }
 
 void MainController::shadow_depth_pass() {
-    if (!m_lanterns_on) { return; }
+    if (!m_lanterns_on) {
+        return;
+    }
 
     glm::vec3 active_light_pos = m_lantern_light_positions[1];
 
@@ -314,7 +352,9 @@ void MainController::setup_lighting_uniforms(engine::resources::Shader *shader) 
     shader->use();
     shader->set_vec3("view_pos", graphics->camera()->Position);
 
-    for (int i = 0; i < 8; ++i) { shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", m_lantern_light_positions[i]); }
+    for (int i = 0; i < 8; ++i) {
+        shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", m_lantern_light_positions[i]);
+    }
 
     if (m_is_day) {
         shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
@@ -332,5 +372,10 @@ void MainController::setup_lighting_uniforms(engine::resources::Shader *shader) 
     }
 }
 
-void MainController::resize_post_processing_resolution(int width, int height) { if (m_post_processing_enabled) { m_post_processor->resize(width, height); } }
+void MainController::resize_post_processing_resolution(int width, int height) {
+    if (m_post_processing_enabled) {
+        m_post_processor->resize(width, height);
+    }
+}
+
 }
