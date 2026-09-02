@@ -21,7 +21,7 @@ public:
 
     void begin();
 
-    void end();
+    void end(engine::resources::Shader *post_processing_shader);
 
 private:
     unsigned int m_fbo{0};

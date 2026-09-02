@@ -121,11 +121,8 @@ void engine::graphics::PostProcessor::begin() {
     bind_framebuffer();
 }
 
-void engine::graphics::PostProcessor::end() {
+void engine::graphics::PostProcessor::end(engine::resources::Shader *post_processing_shader) {
     unbind_framebuffer();
-
-    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
-    engine::resources::Shader *post_processing_shader = resources->shader("post_processing");
 
     draw_post_processed(post_processing_shader);
 }

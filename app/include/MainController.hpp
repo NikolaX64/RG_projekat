@@ -86,7 +86,7 @@ private:
 
     void draw_regular();
 
-    void draw_post_processed();
+    void draw_post_processed(engine::resources::Shader *post_processing_shader);
 
     void shadow_depth_pass();
 

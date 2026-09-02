@@ -9,18 +9,14 @@ namespace app {
 
 class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
 public:
-    MainPlatformEventObserver(MainController *main_controller) {
-        m_main_controller = main_controller;
-    }
+    MainPlatformEventObserver(MainController *main_controller) { m_main_controller = main_controller; }
 
     void on_mouse_move(engine::platform::MousePosition position) override {
         auto camera = engine::core::Controller::get<engine::graphics::GraphicsController>()->camera();
         camera->rotate_camera(position.dx, position.dy);
     }
 
-    void on_window_resize(int width, int height) override {
-        m_main_controller->resize_post_processing_resolution(width, height);
-    }
+    void on_window_resize(int width, int height) override { m_main_controller->resize_post_processing_resolution(width, height); }
 
 private:
     MainController *m_main_controller;
@@ -74,28 +70,21 @@ void MainController::poll_events() {
             m_transition_timer = m_change_delay;
         }
     }
-    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) {
-        m_lantern_light_color_selected = (m_lantern_light_color_selected + 1) % 6;
-    }
-    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) {
-        m_post_processing_enabled = !m_post_processing_enabled;
-    }
+    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) { m_lantern_light_color_selected = (m_lantern_light_color_selected + 1) % 6; }
+    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) { m_post_processing_enabled = !m_post_processing_enabled; }
 }
 
 void MainController::draw() {
     shadow_depth_pass();
 
     if (m_post_processing_enabled) {
-        draw_post_processed();
-    }
-    else {
-        draw_regular();
-    }
+        auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+        engine::resources::Shader *post_processing_shader = resources->shader("post_processing");
+        draw_post_processed(post_processing_shader);
+    } else { draw_regular(); }
 }
 
-void MainController::begin_draw() {
-    engine::graphics::OpenGL::clear_buffers();
-}
+void MainController::begin_draw() { engine::graphics::OpenGL::clear_buffers(); }
 
 void MainController::end_draw() {
     auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
@@ -237,12 +226,7 @@ void MainController::draw_skybox() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
     auto shader = engine::core::Controller::get<engine::resources::ResourcesController>()->shader("skybox");
     auto skybox_cube = static_cast<engine::resources::Skybox *>(nullptr);
-    if (m_is_day) {
-        skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_day");
-    }
-    else {
-        skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night");
-    }
+    if (m_is_day) { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_day"); } else { skybox_cube = engine::core::Controller::get<engine::resources::ResourcesController>()->skybox("skybox_night"); }
 
     graphics->draw_skybox(shader, skybox_cube);
 }
@@ -253,24 +237,12 @@ void MainController::update_camera() {
     auto camera = graphics->camera();
     float dt = platform->dt();
 
-    if (platform->key(engine::platform::KeyId::KEY_W).is_down()) {
-        camera->move_camera(engine::graphics::Camera::Movement::FORWARD, 2 * dt);
-    }
-    if (platform->key(engine::platform::KeyId::KEY_A).is_down()) {
-        camera->move_camera(engine::graphics::Camera::Movement::LEFT, 2 * dt);
-    }
-    if (platform->key(engine::platform::KeyId::KEY_S).is_down()) {
-        camera->move_camera(engine::graphics::Camera::Movement::BACKWARD, 2 * dt);
-    }
-    if (platform->key(engine::platform::KeyId::KEY_D).is_down()) {
-        camera->move_camera(engine::graphics::Camera::Movement::RIGHT, 2 * dt);
-    }
-    if (platform->key(engine::platform::KeyId::KEY_SPACE).is_down()) {
-        camera->move_camera(engine::graphics::Camera::Movement::UP, 2 * dt);
-    }
-    if (platform->key(engine::platform::KeyId::KEY_LEFT_CONTROL).is_down()) {
-        camera->move_camera(engine::graphics::Camera::Movement::DOWN, 2 * dt);
-    }
+    if (platform->key(engine::platform::KeyId::KEY_W).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::FORWARD, 2 * dt); }
+    if (platform->key(engine::platform::KeyId::KEY_A).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::LEFT, 2 * dt); }
+    if (platform->key(engine::platform::KeyId::KEY_S).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::BACKWARD, 2 * dt); }
+    if (platform->key(engine::platform::KeyId::KEY_D).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::RIGHT, 2 * dt); }
+    if (platform->key(engine::platform::KeyId::KEY_SPACE).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::UP, 2 * dt); }
+    if (platform->key(engine::platform::KeyId::KEY_LEFT_CONTROL).is_down()) { camera->move_camera(engine::graphics::Camera::Movement::DOWN, 2 * dt); }
 }
 
 void MainController::handle_transition() {
@@ -315,16 +287,14 @@ void MainController::draw_regular() {
     draw_skybox();
 }
 
-void MainController::draw_post_processed() {
+void MainController::draw_post_processed(engine::resources::Shader *post_processing_shader) {
     m_post_processor->begin();
     draw_regular();
-    m_post_processor->end();
+    m_post_processor->end(post_processing_shader);
 }
 
 void MainController::shadow_depth_pass() {
-    if (!m_lanterns_on) {
-        return;
-    }
+    if (!m_lanterns_on) { return; }
 
     glm::vec3 active_light_pos = m_lantern_light_positions[1];
 
@@ -362,9 +332,5 @@ void MainController::setup_lighting_uniforms(engine::resources::Shader *shader) 
     }
 }
 
-void MainController::resize_post_processing_resolution(int width, int height) {
-    if (m_post_processing_enabled) {
-        m_post_processor->resize(width, height);
-    }
-}
+void MainController::resize_post_processing_resolution(int width, int height) { if (m_post_processing_enabled) { m_post_processor->resize(width, height); } }
 }
