@@ -8,8 +8,6 @@ class PointShadow {
 public:
     PointShadow(unsigned int shadow_resolution, float near_plane, float far_plane);
 
-    ~PointShadow();
-
     void bind_framebuffer();
 
     void unbind_framebuffer();
@@ -17,6 +15,8 @@ public:
     void prepare_shader(engine::resources::Shader *point_shadow_shader, const glm::vec3 &light_pos);
 
     void bind_cubemap_texture(unsigned int texture_unit = 0);
+
+    void terminate();
 
 private:
     unsigned int m_depth_cubemap{0};

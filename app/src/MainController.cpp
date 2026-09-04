@@ -104,9 +104,9 @@ void MainController::update() {
 }
 
 void MainController::terminate() {
-    m_terrain.reset();
-    m_point_shadow.reset();
-    m_post_processor.reset();
+    m_terrain->terminate();
+    m_point_shadow->terminate();
+    m_post_processor->terminate();
 }
 
 void MainController::draw_lampposts(engine::resources::Shader *shader) {
@@ -246,8 +246,8 @@ engine::resources::Skybox* pick_skybox(engine::resources::ResourcesController* r
 
 void MainController::draw_skybox() {
     auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
-    auto shader = engine::core::Controller::get<engine::resources::ResourcesController>()->shader("skybox");
     auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    auto shader = resources->shader("skybox");
     auto skybox_cube = pick_skybox(resources, m_is_day);
 
     graphics->draw_skybox(shader, skybox_cube);

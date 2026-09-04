@@ -11,14 +11,6 @@ engine::graphics::PostProcessor::PostProcessor(const int width, const int height
     init_quad();
 }
 
-engine::graphics::PostProcessor::~PostProcessor() {
-    glDeleteFramebuffers(1, &m_fbo);
-    glDeleteRenderbuffers(1, &m_rbo);
-    glDeleteTextures(1, &m_texture_color_buffer);
-    glDeleteVertexArrays(1, &m_quad_vao);
-    glDeleteBuffers(1, &m_quad_vbo);
-}
-
 void engine::graphics::PostProcessor::bind_framebuffer() {
     glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -125,4 +117,16 @@ void engine::graphics::PostProcessor::end(engine::resources::Shader *post_proces
     unbind_framebuffer();
 
     draw_post_processed(post_processing_shader);
+}
+
+void engine::graphics::PostProcessor::terminate() {
+    if (m_fbo) {
+        glDeleteFramebuffers(1, &m_fbo);
+        glDeleteRenderbuffers(1, &m_rbo);
+        glDeleteTextures(1, &m_texture_color_buffer);
+        glDeleteVertexArrays(1, &m_quad_vao);
+        glDeleteBuffers(1, &m_quad_vbo);
+
+        m_fbo = 0;
+    }
 }

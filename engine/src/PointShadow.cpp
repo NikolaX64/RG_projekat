@@ -14,15 +14,6 @@ engine::graphics::PointShadow::PointShadow(unsigned int shadow_resolution, float
     init_depth_cubemap();
 }
 
-engine::graphics::PointShadow::~PointShadow() {
-    if (m_depth_cubemap) {
-        glDeleteTextures(1, &m_depth_cubemap);
-    }
-    if (m_depth_map_fbo) {
-        glDeleteFramebuffers(1, &m_depth_map_fbo);
-    }
-}
-
 void engine::graphics::PointShadow::bind_framebuffer() {
     glViewport(0, 0, m_shadow_resolution, m_shadow_resolution);
     glBindFramebuffer(GL_FRAMEBUFFER, m_depth_map_fbo);
@@ -81,4 +72,13 @@ void engine::graphics::PointShadow::init_depth_cubemap() {
     glDrawBuffer(GL_NONE);
     glReadBuffer(GL_NONE);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+void engine::graphics::PointShadow::terminate() {
+    if (m_depth_map_fbo) {
+        glDeleteFramebuffers(1, &m_depth_map_fbo);
+        glDeleteTextures(1, &m_depth_cubemap);
+
+        m_depth_map_fbo = 0;
+    }
 }

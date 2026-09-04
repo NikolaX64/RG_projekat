@@ -38,19 +38,20 @@ Terrain::Terrain(float size, float tex_repeat) {
     glBindVertexArray(0);
 }
 
-Terrain::~Terrain() {
-    if (m_vao != 0)
-        glDeleteVertexArrays(1, &m_vao);
-    if (m_vbo != 0)
-        glDeleteBuffers(1, &m_vbo);
-    if (m_ebo != 0)
-        glDeleteBuffers(1, &m_ebo);
-}
-
 void Terrain::draw() {
     glBindVertexArray(m_vao);
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
     glBindVertexArray(0);
+}
+
+void Terrain::terminate() {
+    if (m_vao) {
+        glDeleteVertexArrays(1, &m_vao);
+        glDeleteBuffers(1, &m_vbo);
+        glDeleteBuffers(1, &m_ebo);
+
+        m_vao = 0;
+    }
 }
 
 }

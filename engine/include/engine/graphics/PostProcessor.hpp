@@ -9,8 +9,6 @@ class PostProcessor {
 public:
     PostProcessor(const int width, const int height);
 
-    ~PostProcessor();
-
     void bind_framebuffer();
 
     void unbind_framebuffer();
@@ -22,6 +20,8 @@ public:
     void begin();
 
     void end(engine::resources::Shader *post_processing_shader);
+
+    void terminate();
 
 private:
     unsigned int m_fbo{0};
