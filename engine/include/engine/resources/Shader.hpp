@@ -6,6 +6,7 @@
 #ifndef MATF_RG_PROJECT_SHADER_HPP
 #define MATF_RG_PROJECT_SHADER_HPP
 
+#include <engine/resources/Texture.hpp>
 #include <engine/util/Utils.hpp>
 #include <glm/glm.hpp>
 #include <string>
@@ -38,6 +39,8 @@ class Shader {
     friend class ShaderCompiler;
 
 public:
+    void bind_texture(std::string name, engine::resources::Texture *texture);
+
     /**
     * @brief Binds the shader program.
     */
@@ -149,6 +152,7 @@ private:
     * @brief The OpenGL ID of the shader program.
     */
     unsigned m_shader_id;
+    mutable unsigned int m_active_texture_unit;
 
     /**
     * @brief The name of the shader program

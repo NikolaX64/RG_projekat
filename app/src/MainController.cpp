@@ -1,0 +1,381 @@
+#include <MainController.hpp>
+#include <engine/graphics/GraphicsController.hpp>
+#include <engine/graphics/OpenGL.hpp>
+#include <engine/platform/PlatformController.hpp>
+#include <engine/resources/ResourcesController.hpp>
+
+namespace app {
+
+class MainPlatformEventObserver : public engine::platform::PlatformEventObserver {
+public:
+    MainPlatformEventObserver(MainController *main_controller) {
+        m_main_controller = main_controller;
+    }
+
+    void on_mouse_move(engine::platform::MousePosition position) override {
+        auto camera = engine::core::Controller::get<engine::graphics::GraphicsController>()->camera();
+        camera->rotate_camera(position.dx, position.dy);
+    }
+
+    void on_window_resize(int width, int height) override {
+        m_main_controller->resize_post_processing_resolution(width, height);
+    }
+
+private:
+    MainController *m_main_controller;
+};
+
+void MainController::initialize() {
+    engine::graphics::OpenGL::enable_depth_testing();
+
+    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+    platform->register_platform_event_observer(std::make_unique<MainPlatformEventObserver>(this));
+    platform->set_enable_cursor(m_cursor_enabled);
+
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+    graphics->camera()->Position = glm::vec3(0.0f, 2.0f, 0.0f);
+    graphics->camera()->Front = glm::vec3(0.0f, 0.0f, -1.0f);
+
+    m_post_processor = std::make_unique<engine::graphics::PostProcessor>(platform->window()->width(), platform->window()->height());
+    m_point_shadow = std::make_unique<engine::graphics::PointShadow>(1024, 1.0f, 25.0f);
+    m_terrain = std::make_unique<engine::graphics::Terrain>(25.0f, 10.0f);
+
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    m_point_shadow_shader = resources->shader("point_shadow");
+    m_point_shadow_depth_shader = resources->shader("point_shadow_depth");
+    m_point_shadow_terrain_shader = resources->shader("point_shadow_terrain");
+}
+
+bool MainController::loop() {
+    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+
+    if (platform->key(engine::platform::KeyId::KEY_ESCAPE).is_down()) {
+        return false;
+    }
+
+    return true;
+}
+
+void MainController::poll_events() {
+    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+
+    if (platform->key(engine::platform::KeyId::KEY_F1).state() == engine::platform::Key::State::JustPressed) {
+        m_cursor_enabled = !m_cursor_enabled;
+        platform->set_enable_cursor(m_cursor_enabled);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_G).state() == engine::platform::Key::State::JustPressed) {
+        if (m_phase_change_state == PhaseChangeState::IDLE) {
+            m_phase_change_state = PhaseChangeState::WAITING_FOR_TIME_CHANGE;
+            m_transition_timer = m_change_delay;
+        }
+    }
+    if (platform->key(engine::platform::KeyId::KEY_X).state() == engine::platform::Key::State::JustPressed) {
+        m_lantern_light_color_selected = (m_lantern_light_color_selected + 1) % 6;
+    }
+    if (platform->key(engine::platform::KeyId::KEY_V).state() == engine::platform::Key::State::JustPressed) {
+        m_post_processing_enabled = !m_post_processing_enabled;
+    }
+}
+
+void MainController::draw() {
+    shadow_depth_pass();
+
+    if (m_post_processing_enabled) {
+        auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+        engine::resources::Shader *post_processing_shader = resources->shader("post_processing");
+        draw_post_processed(post_processing_shader);
+    } else {
+        draw_regular();
+    }
+}
+
+void MainController::begin_draw() {
+    engine::graphics::OpenGL::clear_buffers();
+}
+
+void MainController::end_draw() {
+    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+    platform->swap_buffers();
+}
+
+void MainController::update() {
+    update_camera();
+    handle_transition();
+}
+
+void MainController::terminate() {
+    m_terrain->terminate();
+    m_point_shadow->terminate();
+    m_post_processor->terminate();
+}
+
+void MainController::draw_lampposts(engine::resources::Shader *shader) {
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+
+    engine::resources::Model *lamppost = resources->model("lamppost");
+
+    setup_lighting_uniforms(shader);
+
+    // lampe sa jedne strane
+    glm::mat4 model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(4.0f, 0.0f, -20.0f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("projection", graphics->projection_matrix());
+    shader->set_mat4("view", graphics->camera()->view_matrix());
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(4.0f, 0.0f, -6.66f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(4.0f, 0.0f, 6.66f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(4.0f, 0.0f, 20.0f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    // lampe sa druge strane
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-4.0f, 0.0f, -20.0f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-4.0f, 0.0f, -6.66f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-4.0f, 0.0f, 6.66f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-4.0f, 0.0f, 20.0f));
+    model = glm::scale(model, glm::vec3(0.4f));
+    shader->set_mat4("model", model);
+    lamppost->draw(shader);
+}
+
+void MainController::draw_houses(engine::resources::Shader *shader) {
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+
+    engine::resources::Model *house = resources->model("house");
+
+    setup_lighting_uniforms(shader);
+
+    // kuce sa jedne strane
+    glm::mat4 model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(10.0f, 3.01f, -15.0f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    model = glm::rotate(model, glm::radians(15.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader->set_mat4("projection", graphics->projection_matrix());
+    shader->set_mat4("view", graphics->camera()->view_matrix());
+    shader->set_mat4("model", model);
+    house->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(10.0f, 3.01f, 0.0f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    model = glm::rotate(model, glm::radians(-10.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader->set_mat4("model", model);
+    house->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(9.0f, 3.01f, 15.0f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    //model = glm::rotate(model, glm::radians(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader->set_mat4("model", model);
+    house->draw(shader);
+
+    // kuce sa druge strane
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-10.0f, 3.01f, -7.5f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    model = glm::rotate(model, glm::radians(170.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader->set_mat4("model", model);
+    house->draw(shader);
+
+    model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(-9.0f, 3.01f, 7.5f));
+    model = glm::scale(model, glm::vec3(0.7f));
+    model = glm::rotate(model, glm::radians(192.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader->set_mat4("model", model);
+    house->draw(shader);
+}
+
+void MainController::draw_terrain(engine::resources::Shader *shader) {
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+
+    setup_lighting_uniforms(shader);
+    shader->set_mat4("model", glm::mat4(1.0f));
+    shader->set_mat4("view", graphics->camera()->view_matrix());
+    shader->set_mat4("projection", graphics->projection_matrix());
+
+    shader->bind_texture("texture_grass", resources->texture("grass"));
+    shader->bind_texture("texture_grass_specular", resources->texture("grass_specular"));
+    shader->bind_texture("texture_cobblestone", resources->texture("cobblestone"));
+    shader->bind_texture("texture_cobblestone_specular", resources->texture("cobblestone_specular"));
+
+    m_terrain->draw();
+}
+
+engine::resources::Skybox* pick_skybox(engine::resources::ResourcesController* resources, bool is_day) {
+    if (is_day) {
+        return resources->skybox("skybox_day");
+    }
+    else {
+        return resources->skybox("skybox_night");
+    }
+}
+
+void MainController::draw_skybox() {
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+    auto resources = engine::core::Controller::get<engine::resources::ResourcesController>();
+    auto shader = resources->shader("skybox");
+    auto skybox_cube = pick_skybox(resources, m_is_day);
+
+    graphics->draw_skybox(shader, skybox_cube);
+}
+
+void MainController::update_camera() {
+    auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+    auto camera = graphics->camera();
+    float dt = platform->dt();
+
+    if (platform->key(engine::platform::KeyId::KEY_W).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::FORWARD, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_A).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::LEFT, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_S).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::BACKWARD, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_D).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::RIGHT, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_SPACE).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::UP, 2 * dt);
+    }
+    if (platform->key(engine::platform::KeyId::KEY_LEFT_CONTROL).is_down()) {
+        camera->move_camera(engine::graphics::Camera::Movement::DOWN, 2 * dt);
+    }
+}
+
+void MainController::handle_transition() {
+    if (m_phase_change_state != PhaseChangeState::IDLE) {
+        auto platform = engine::core::Controller::get<engine::platform::PlatformController>();
+        float dt = platform->dt();
+
+        m_transition_timer -= dt;
+
+        if (m_transition_timer <= 0.0f) {
+            if (m_phase_change_state == PhaseChangeState::WAITING_FOR_TIME_CHANGE) {
+                m_is_day = !m_is_day;
+                m_phase_change_state = PhaseChangeState::WAITING_FOR_LANTERNS;
+                m_transition_timer = m_change_delay;
+            } else if (m_phase_change_state == PhaseChangeState::WAITING_FOR_LANTERNS) {
+                m_lanterns_on = !m_lanterns_on;
+                m_phase_change_state = PhaseChangeState::IDLE;
+            }
+        }
+    }
+}
+
+std::string_view MainController::name() const {
+    return "app::MainController";
+}
+
+void MainController::draw_regular() {
+    m_point_shadow_shader->use();
+    m_point_shadow->bind_cubemap_texture(4);
+    m_point_shadow_shader->set_int("depth_map", 4);
+    m_point_shadow_shader->set_float("far_plane", 25.0f);
+    m_point_shadow_shader->set_bool("shadows", m_lanterns_on);
+    m_point_shadow_shader->set_vec3("light_pos", m_lantern_light_positions[1]);
+
+    m_point_shadow_terrain_shader->use();
+    m_point_shadow_terrain_shader->set_int("depth_map", 4);
+    m_point_shadow_terrain_shader->set_float("far_plane", 25.0f);
+    m_point_shadow_terrain_shader->set_bool("shadows", m_lanterns_on);
+    m_point_shadow_terrain_shader->set_vec3("light_pos", m_lantern_light_positions[1]);
+
+    draw_lampposts(m_point_shadow_shader);
+    draw_houses(m_point_shadow_shader);
+    draw_terrain(m_point_shadow_terrain_shader);
+    draw_skybox();
+}
+
+void MainController::draw_post_processed(engine::resources::Shader *post_processing_shader) {
+    m_post_processor->begin();
+    draw_regular();
+    m_post_processor->end(post_processing_shader);
+}
+
+void MainController::shadow_depth_pass() {
+    if (!m_lanterns_on) {
+        return;
+    }
+
+    glm::vec3 active_light_pos = m_lantern_light_positions[1];
+
+    m_point_shadow->prepare_shader(m_point_shadow_depth_shader, active_light_pos);
+    m_point_shadow->bind_framebuffer();
+
+    draw_houses(m_point_shadow_depth_shader);
+    draw_lampposts(m_point_shadow_depth_shader);
+    //draw_terrain(g_point_shadow_depth);
+
+    m_point_shadow->unbind_framebuffer();
+}
+
+void MainController::setup_lighting_uniforms(engine::resources::Shader *shader) {
+    auto graphics = engine::core::Controller::get<engine::graphics::GraphicsController>();
+
+    shader->use();
+    shader->set_vec3("view_pos", graphics->camera()->Position);
+
+    for (int i = 0; i < 8; ++i) {
+        shader->set_vec3("lantern_positions[" + std::to_string(i) + "]", m_lantern_light_positions[i]);
+    }
+
+    if (m_is_day) {
+        shader->set_vec3("dir_light_color", glm::vec3(1.0f, 0.95f, 0.9f));
+        shader->set_vec3("dir_light_direction", glm::vec3(-1.0f, -0.5f, -5.0f));
+        shader->set_float("dir_ambient_intensity", 0.25f);
+    } else {
+        shader->set_vec3("dir_light_color", glm::vec3(0.39f, 0.42f, 0.5f));
+        shader->set_vec3("dir_light_direction", glm::vec3(0.05f, -1.0f, 0.8f));
+        shader->set_float("dir_ambient_intensity", 0.05f);
+    }
+
+    if (!m_lanterns_on) { shader->set_float("lantern_intensity", 0.0f); } else {
+        shader->set_float("lantern_intensity", 1.0f);
+        shader->set_vec3("lantern_light_color", m_lantern_light_colors[m_lantern_light_color_selected]);
+    }
+}
+
+void MainController::resize_post_processing_resolution(int width, int height) {
+    if (m_post_processing_enabled) {
+        m_post_processor->resize(width, height);
+    }
+}
+
+}

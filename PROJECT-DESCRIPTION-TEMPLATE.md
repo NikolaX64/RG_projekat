@@ -1,33 +1,43 @@
-# {NAME-OF-THE-PROJECT}
+# Sokak
 
-{INDEX} - {STUDENT-FULL-NAME}  
-{PROJECT DESCRIPTION}
+mi23100 - Nikola Opačić  
+Minijaturni isečak iz nekog srednjovekovnog/novovekovnog sela. Par kuća oko kaldrminog puta osvetljenog uličnim
+fenjerima kada padne mrak.
 
 ## Controls
 
-{BUTTON1} -> {ACTION1}  
-{BUTTON2} -> {ACTION2}  
-...  
-{BUTTONN} -> {ACTIONN}
+* **W** -> Kretanje napred.
+* **A** -> Kretanje levo.
+* **S** -> Kretanje unazad.
+* **D** -> Kretanje desno.
+* **SPACE** -> Kretanje gore.
+* **L_CTRL** -> Kretanje dole.
+* **F1** -> Kontrola vidljivosti pokazivača miša u aplikaciji.
+* **ESC** -> Izlaz iz aplikacije.
+* **G** -> Promena scene.
+* **X** -> Promena boje fenjera.
+* **V** -> Kontrola post-procesiranja.
 
 ## Features
 
 ### Fundamental:
 
-[ ] Model with lighting
-[ ] Two types of lighting with customizable colors and movement through GUI or ACTIONS
-[ ] {ACTION_X} --- AFTER_M_SECONDS---Triggers---> {EVENT_A} ---> AFTER_N_SECONDS---Triggers---> {EVENT_B}
+[X] Model with lighting
+[X] Two types of lighting with customizable colors and movement through GUI or ACTIONS
+[X] **G** ---> AFTER_3_SECONDS---Triggers---> {Menja se doba dana na sceni (dan ide u noć i obrnuto)} --->
+AFTER_3_SECONDS---Triggers---> {Promena stanja fenjera (noću se pale, danju se gase)}
 
 ### Group A:
 
-[ ] Frame-buffers with post-processing   
+[X] Frame-buffers with post-processing   
 [ ] Off-screen Anti-Aliasing  
 [ ] Parallax Mapping
 [ ] Bloom with the use of HDR
 
 ### Group B:
+
 [ ] Deferred Shading  
-[ ] Point Shadows  
+[X] Point Shadows  
 [ ] SSAO
 
 ### Engine improvement:
@@ -36,12 +46,10 @@
 
 ## Models:
 
-[link1]   
-[link2]
+[https://www.turbosquid.com/3d-models/3d-medieval-house-1464721]   
+[https://www.turbosquid.com/3d-models/3d-classic-street-lamp-model-2574774]
 
 ## Textures
 
-[link1]  
-[link2]
-
-{OTHER-RESOURCES}
+[https://www.deviantart.com/demolitiondan/art/Seamless-tileable-grass-texture-292441473] 
+[https://www.textures.com/browse/streets/97701]
